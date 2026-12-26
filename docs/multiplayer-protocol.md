@@ -1,6 +1,6 @@
 # One Wicket wire protocol
 
-The [shared Zod definitions](../packages/shared/src/index.ts) are the machine-readable contract. The browser and Worker validate incoming JSON. Both use same-origin requests and the browser's HttpOnly guest cookie. Never put a credential in an invitation, socket URL, event, screenshot or log.
+The [shared Zod definitions](../packages/shared/src/index.ts) are the machine-readable contract. The browser and Worker validate incoming JSON. Requests and WebSocket upgrades use the browser's HttpOnly guest cookie. The Worker accepts the same origin and [explicitly configured frontend origins](cloudflare-setup.md#vercel-frontend). Never put a credential in an invitation, socket URL, event, screenshot or log.
 
 ## HTTP
 

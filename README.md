@@ -2,7 +2,7 @@
 
 **Six balls. One wicket.** Play hand cricket in your browser against a friend, another guest, or a bot. Each ball, both players pick a number from 1 to 6. The batter scores their number unless the bowler matches it and takes the wicket.
 
-[How to play](#how-to-play) · [Run locally](#local-development) · [Project structure](#project-structure) · [Contribution guidelines](#contribution-guidelines)
+[How to play](#how-to-play) · [Run locally](#local-development) · [Configure hosting](#environment-variables) · [Project structure](#project-structure) · [Contribution guidelines](#contribution-guidelines)
 
 ![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/screenshots/one-wicket-1440x900.png)
 
@@ -59,7 +59,14 @@ Open [One Wicket on localhost](http://localhost:5173/). Vite serves the web app 
 
 ### Environment variables
 
-Local play needs no environment file, credentials, or Cloudflare account. Browser tests and lobby screenshots accept an optional `LOBBY_URL` pointing to a running local server.
+Run `pnpm dev` with the checked-in [development defaults](apps/web/.env.development). A fresh clone needs no cloud account or credentials. For a separate frontend and Worker, configure the two hosts independently.
+
+| Setting | Where to set it | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | Vercel project or [web production file](apps/web/.env.production.example) | Public Worker origin, such as `https://your-worker.your-subdomain.workers.dev`. Leave blank for same-origin hosting. |
+| `ALLOWED_ORIGINS` | Cloudflare Worker or [local Wrangler file](apps/worker/.dev.vars.example) | Comma-separated frontend origins permitted to make requests and open sockets. Defaults to same-origin only. |
+
+WebSockets use the API hostname automatically. Room invitations stay on the frontend domain. See [Vercel and Cloudflare setup](docs/cloudflare-setup.md#vercel-frontend) for the optional socket override, preview domains and verification. Never put secrets in `VITE_*` variables.
 
 ## Project structure
 
@@ -156,4 +163,4 @@ node tools/stills.mjs --play
 
 [Wrangler configuration](apps/worker/wrangler.jsonc) defines two SQLite-backed Durable Object classes, `Matchmaker` and `GameRoom`. Wrangler applies the `v1` migration locally. There is no separate D1 migration step.
 
-The Worker build uses a dry run. The project has no production deployment. See [Cloudflare setup](docs/cloudflare-setup.md) for bindings, migration details, and release instructions.
+The [project Worker](https://one-wicket.abhiifour.workers.dev/api/health) serves API routes under `/api`. Forks use their own backend by default. See [Cloudflare setup](docs/cloudflare-setup.md) to deploy a Worker and connect a frontend.

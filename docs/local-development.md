@@ -8,7 +8,13 @@ pnpm exec playwright install chromium
 pnpm dev
 ```
 
-Open [One Wicket](http://localhost:5173/) after both Vite and Wrangler are ready. [Health check](http://localhost:5173/api/health) should return `{"ok":true}`. No Cloudflare login, API token, database provisioning, environment files or remote services are required. Bundled assets and audio work locally. The first launch installs local SQLite namespaces under the Worker's ignored `.wrangler` directory. Stop both processes with Ctrl+C.
+Open [One Wicket](http://localhost:5173/) after both Vite and Wrangler are ready. [Health check](http://localhost:5173/api/health) should return `{"ok":true}`. The checked-in defaults need no account, token, database setup or remote service. Bundled assets and audio work locally. The first launch installs local SQLite namespaces under the Worker's ignored `.wrangler` directory. Stop both processes with Ctrl+C.
+
+## Optional overrides
+
+- Vite proxies HTTP and WebSockets to `DEV_WORKER_URL` from [`apps/web/.env.development`](../apps/web/.env.development). To use another local Worker port, override that URL in `apps/web/.env.development.local` and start Wrangler on the matching port.
+- To test direct requests from `http://localhost:5173`, copy [`apps/worker/.dev.vars.example`](../apps/worker/.dev.vars.example) to `apps/worker/.dev.vars` and set `VITE_API_URL=http://localhost:8787` in `apps/web/.env.development.local`. Keep the same hostname on both ports so local HTTP cookies work. Restart both servers after editing the files.
+- Browser tests and screenshots accept `LOBBY_URL` to select an existing web server. For separate production hosts, see [Vercel and Cloudflare setup](cloudflare-setup.md#vercel-frontend).
 
 ## Two players
 

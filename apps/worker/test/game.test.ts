@@ -154,6 +154,69 @@ it('authenticates cookies, rejects invalid names, non-members and cross-site upg
     expect(res.status).toBe(403)
   }
 })
+it('keeps same-origin sessions first-party and supports trusted split-host guests', async () => {
+  const local = await api('guest')
+  expect(local.headers.get('set-cookie')).toContain('SameSite=Lax')
+  expect(local.headers.get('set-cookie')).not.toContain('Partitioned')
+
+  const site = 'https://preview.example'
+  const headers = { origin: site, 'sec-fetch-site': 'cross-site' }
+  const url = origin + '/api/guest'
+  const preflight = await exports.default.fetch(url, {
+    method: 'OPTIONS',
+    headers: {
+      ...headers,
+      'access-control-request-method': 'PUT',
+      'access-control-request-headers': 'content-type',
+    },
+  })
+  expect(preflight.status).toBe(204)
+  expect(preflight.headers.get('access-control-allow-methods')).toContain('PUT')
+  expect(preflight.headers.get('access-control-allow-headers')).toContain('Content-Type')
+  expect(preflight.headers.get('set-cookie')).toBeNull()
+
+  const created = await exports.default.fetch(url, { method: 'POST', headers })
+  const raw = created.headers.get('set-cookie')!
+  for (const flag of ['HttpOnly', 'Secure', 'SameSite=None', 'Partitioned'])
+    expect(raw).toContain(flag)
+  const cookie = raw.split(';')[0]
+  const restored = await exports.default.fetch(url, {
+    method: 'POST',
+    headers: { ...headers, cookie },
+  })
+  expect(await restored.json()).toEqual(await created.json())
+  const missing = await exports.default.fetch(origin + '/api/rooms', { method: 'POST', headers })
+  expect(missing.status).toBe(401)
+  for (const res of [preflight, created, restored, missing]) {
+    expect(res.headers.get('access-control-allow-origin')).toBe(site)
+    expect(res.headers.get('access-control-allow-credentials')).toBe('true')
+    expect(res.headers.get('vary')).toContain('Origin')
+  }
+  const socket = await exports.default.fetch(origin + '/api/ws/queue', {
+    headers: { ...headers, cookie, upgrade: 'websocket' },
+  })
+  expect(socket.status).toBe(101)
+  socket.webSocket!.accept()
+  sockets.push(socket.webSocket!)
+})
+it('blocks untrusted preflights, direct mutations and WebSocket upgrades', async () => {
+  const { cookie } = await guest()
+  for (const site of ['https://play.example.evil.test', 'http://play.example', 'null', '']) {
+    const headers = new Headers({ cookie, 'sec-fetch-site': 'cross-site' })
+    if (site) headers.set('origin', site)
+    for (const method of ['OPTIONS', 'POST', 'GET']) {
+      const path = method === 'GET' ? 'ws/queue' : 'rooms'
+      if (method === 'GET') headers.set('upgrade', 'websocket')
+      const res = await exports.default.fetch(origin + '/api/' + path, { method, headers })
+      expect(res.status).toBe(403)
+      expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    }
+  }
+  const noOrigin = await exports.default.fetch(origin + '/api/ws/queue', {
+    headers: { cookie, upgrade: 'websocket' },
+  })
+  expect(noOrigin.status).toBe(403)
+})
 it('rejects invalid, expired and full rooms, and limits invite guesses', async () => {
   const a = await guest(),
     b = await guest(),

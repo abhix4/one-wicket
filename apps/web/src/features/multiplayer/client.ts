@@ -34,14 +34,18 @@ const initial: State = { status: 'DISCONNECTED', screen: null, code: '', since: 
 export const online = createStore<State>(() => initial)
 const set = online.setState
 const state = online.getState
+const apiOrigin = import.meta.env.VITE_API_URL || location.origin
+const socketOrigin = import.meta.env.VITE_WS_URL || apiOrigin.replace(/^http/, 'ws')
+
 function problem(e: unknown): Problem {
   return typeof e === 'string' && Object.hasOwn(errors, e) ? (e as Problem) : 'UNAVAILABLE'
 }
 async function request<T>(path: string, body?: Profile): Promise<T> {
-  const res = await fetch('/api/' + path, {
+  const res = await fetch(new URL('/api/' + path, apiOrigin), {
     method: body ? 'PUT' : 'POST',
+    credentials: 'include',
     body: body && JSON.stringify(body),
-    headers: { 'content-type': 'application/json' },
+    headers: body ? { 'content-type': 'application/json' } : undefined,
     signal: AbortSignal.timeout(8000),
   })
   const data = await res.json()
@@ -182,9 +186,7 @@ function retry() {
 function connect(channel: string) {
   clearSocket()
   highest = -1
-  const url = new URL('/api/ws/' + channel, location.href)
-  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const socket = new WebSocket(url)
+  const socket = new WebSocket(new URL('/api/ws/' + channel, socketOrigin))
   ws = socket
   const started = Date.now()
   watchdog = window.setTimeout(() => {

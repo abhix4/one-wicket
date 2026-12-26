@@ -1,25 +1,46 @@
 import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
+import { cors } from 'hono/cors'
 import { profileSchema, codeSchema, type Player } from '@one-wicket/shared'
 import { type Bindings, directory, roomFor, internalRequest } from './common'
 export { GameRoom } from './GameRoom'
 export { Matchmaker } from './Matchmaker'
 
-const api = new Hono<{ Bindings: Bindings; Variables: { guest: Player; ip: string } }>()
+const api = new Hono<{
+  Bindings: Bindings
+  Variables: { guest: Player; ip: string; crossOrigin: boolean }
+}>()
 const cookie = 'ow_session'
 api.onError((_err, c) => c.json({ error: 'UNAVAILABLE' }, 503))
 api.notFound((c) => c.json({ error: 'MISSING' }, 404))
+
+// Enforce the same origin policy on mutations and upgrades, even for requests
+// that browsers can send without a CORS preflight.
+api.use('/api/*', async (c, next) => {
+  const origin = c.req.header('origin')
+  const upgrade = c.req.header('upgrade')
+  const crossOrigin = !!origin && origin !== new URL(c.req.url).origin
+  c.set('crossOrigin', crossOrigin)
+  if (!crossOrigin) {
+    if ((!origin && upgrade) || c.req.header('sec-fetch-site') === 'cross-site')
+      return c.json({ error: 'DENIED' }, 403)
+    return next()
+  }
+  const allowed = c.env.ALLOWED_ORIGINS?.split(',').some((entry) => entry.trim() === origin)
+  if (!allowed || !/^https?:\/\//.test(origin)) return c.json({ error: 'DENIED' }, 403)
+  if (upgrade) return next()
+  return cors({
+    origin,
+    credentials: true,
+    allowMethods: ['GET', 'POST', 'PUT'],
+    allowHeaders: ['Content-Type'],
+    maxAge: 600,
+  })(c, next)
+})
 api.get('/api/health', (c) => c.json({ ok: true }))
 api.use('/api/*', bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'INVALID' }, 413) }))
 api.use('/api/*', async (c, next) => {
-  const origin = c.req.header('origin')
-  if (
-    (origin && origin !== new URL(c.req.url).origin) ||
-    (!origin && c.req.header('upgrade')) ||
-    c.req.header('sec-fetch-site') === 'cross-site'
-  )
-    return c.json({ error: 'DENIED' }, 403)
   c.set('ip', c.req.header('cf-connecting-ip') || 'local')
   if (c.req.method === 'POST' && c.req.path === '/api/guest') return next()
   const guest = await directory(c.env).verify(getCookie(c, cookie))
@@ -30,11 +51,14 @@ api.use('/api/*', async (c, next) => {
 api.post('/api/guest', async (c) => {
   const session = await directory(c.env).session(getCookie(c, cookie), c.get('ip'))
   if (!session) return c.json({ error: 'RATE' }, 429)
+  const secure = new URL(c.req.url).protocol === 'https:'
+  const partitioned = secure && c.get('crossOrigin')
   setCookie(c, cookie, session.token, {
     path: '/',
     httpOnly: true,
-    sameSite: 'Lax',
-    secure: new URL(c.req.url).protocol === 'https:',
+    sameSite: partitioned ? 'None' : 'Lax',
+    secure,
+    partitioned,
     maxAge: 86400,
   })
   return c.json({ player: session.player, active: session.active })

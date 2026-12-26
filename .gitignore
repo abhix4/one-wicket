@@ -9,3 +9,7 @@ playwright-report/
 .wrangler/
 .dev.vars*
 .env*
+!apps/web/.env.development
+!apps/web/.env.production.example
+!apps/worker/.dev.vars.example
+.vercel/

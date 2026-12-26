@@ -2,6 +2,7 @@ import { clientEvent, type ServerEvent, type Problem, type Player } from '@one-w
 import type { GameRoom } from './GameRoom'
 import type { Matchmaker } from './Matchmaker'
 export interface Bindings {
+  ALLOWED_ORIGINS?: string
   ROOMS: DurableObjectNamespace<GameRoom>
   MATCHMAKER: DurableObjectNamespace<Matchmaker>
 }

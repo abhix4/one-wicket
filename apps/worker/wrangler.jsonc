@@ -3,6 +3,8 @@
   "name": "one-wicket",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
+  // Each deployment manages ALLOWED_ORIGINS in the Cloudflare dashboard.
+  "keep_vars": true,
   "durable_objects": {
     "bindings": [
       { "name": "MATCHMAKER", "class_name": "Matchmaker" },
