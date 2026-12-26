@@ -1,0 +1,159 @@
+# One Wicket
+
+**Six balls. One wicket.** Play hand cricket in your browser against a friend, another guest, or a bot. Each ball, both players pick a number from 1 to 6. The batter scores their number unless the bowler matches it and takes the wicket.
+
+[How to play](#how-to-play) · [Run locally](#local-development) · [Project structure](#project-structure) · [Contribution guidelines](#contribution-guidelines)
+
+![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/screenshots/one-wicket-1440x900.png)
+
+[Mobile view](docs/screenshots/one-wicket-390x844.png) · [Practice walkthrough](docs/gameplay/README.md) · [Two-player recording](docs/multiplayer/match.mp4)
+
+## How to play
+
+### Choose a match
+
+| Mode | Get started |
+| --- | --- |
+| **Practice with Bot** | Pick Chotu (Easy), Sunny (Medium), or Blaze (Hard). Play at your own pace. |
+| **Play a Friend** | Select **Create room** and share the link or eight-character code. Your friend can open the link or enter the code and select **Join**. Invitations last 15 minutes. |
+| **Casual Match** | Join the queue to play another guest. After 15 seconds you can switch to practice or keep waiting. |
+
+Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot-picker.png). Ranked matches are still in preview, and the leaderboard uses [sample players](apps/web/src/features/lobby/fixtures.ts).
+
+### Play a round
+
+1. **Call the toss.** One player calls **Odd** or **Even**. Both pick a number. If the sum matches the call, the caller wins. Otherwise, the other player wins. The winner chooses **Bat first** or **Bowl first**.
+2. **Pick in secret.** Tap or click a ball, or press **1–6**. Hover or focus to preview a number. Once you select it, your pick locks until both players have chosen.
+3. **Score or take a wicket.** If the numbers differ, the batter scores their own number. If they match, the batter scores zero on that ball and the innings ends. Each side gets up to six balls and one wicket.
+4. **Switch roles and chase.** The second batter wins as soon as they beat the first score. If they finish below it, the first batter wins.
+5. **Break a tie.** Each player gets one ball. The player who just chased bats first. Repeat until one player scores more.
+
+### Scoring example
+
+You bat and pick **6** while the bowler picks **4**. You score six runs. On the next ball, you both pick **3**. You’re out for six, so your opponent needs **7** to win.
+
+To try a delivery, open **How to play** in the lobby. In the [batting example](docs/screenshots/one-wicket-390x844.rules.png), the bowler has picked **3**. Pick **3** to see a wicket or any other number to score.
+
+<details>
+<summary>Match timers, reconnecting, rematches and preferences</summary>
+
+- **Multiplayer** gives you 10 seconds to call the toss or choose a role and 12 seconds to pick a number. A missed turn triggers an automatic choice. Three consecutive misses forfeit the match.
+- **Reconnect** by reopening the room link in the same browser profile. You have up to 20 seconds per interruption and 40 seconds total per match. A locked pick stays locked. Both guests must agree to a rematch.
+- **Practice** lets you skip the innings break with **Continue**. Press **Escape** or select **Exit** to pause for confirmation. **Play again** starts a fresh toss. You can opt in to tracking wins and losses per bot on this device.
+- **Sound** toggles effects in the lobby and matches. The browser remembers this setting. The game respects your device’s reduced motion preference.
+
+</details>
+
+## Local development
+
+Use **Node.js 24** and **pnpm 10.15.1**. Run both commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [One Wicket on localhost](http://localhost:5173/). Vite serves the web app and forwards HTTP and WebSocket requests under `/api` to the local Cloudflare Worker on port 8787. For practice alone, run `pnpm dev:web`.
+
+**To play both sides locally**, open one normal window and one private window. Two ordinary tabs share the same guest session. Create a friend room in one window and join it from the other. See [local multiplayer setup](docs/local-development.md) for a two-device walkthrough and troubleshooting.
+
+### Environment variables
+
+Local play needs no environment file, credentials, or Cloudflare account. Browser tests and lobby screenshots accept an optional `LOBBY_URL` pointing to a running local server.
+
+## Project structure
+
+One Wicket is a TypeScript project organized as a [pnpm workspace](pnpm-workspace.yaml).
+
+| Path | What lives here |
+| --- | --- |
+| [`apps/web/`](apps/web/) | React and Vite client, including the [lobby](apps/web/src/features/lobby/), [practice matches](apps/web/src/features/practice/), [multiplayer client](apps/web/src/features/multiplayer/), and [3D scenes](apps/web/src/scenes/). |
+| [`apps/worker/`](apps/worker/) | Hono API, guest sessions, matchmaking, WebSocket rooms, and [Worker tests](apps/worker/test/). |
+| [`packages/game-engine/`](packages/game-engine/) | Rules for the toss, scoring, wickets, chases, and sudden death. Practice and multiplayer use the same engine. |
+| [`packages/shared/`](packages/shared/) | Zod schemas and TypeScript types for messages exchanged by the client and Worker. |
+| [`tests/`](tests/) | Playwright browser tests and scripts that capture lobby and gameplay screenshots. |
+| [`tools/`](tools/) | Scripts for rendering artwork and recording practice and multiplayer matches. |
+| [`docs/`](docs/) | Setup guides, architecture diagrams, protocol details, screenshots, and recordings. |
+
+### Architecture and art direction
+
+The [game engine](packages/game-engine/src/index.ts) takes a match state and a player action and returns the next state. In practice, the [bot controller](apps/web/src/features/practice/session.ts) commits its choice before you pick. In multiplayer, the [Matchmaker](apps/worker/src/Matchmaker.ts) pairs guests and a [GameRoom](apps/worker/src/GameRoom.ts) applies the rules. Each player receives their own view over WebSockets, keeping the opponent’s pick hidden until the reveal.
+
+[Room lifecycle and diagrams](docs/multiplayer-architecture.md) · [WebSocket protocol](docs/multiplayer-protocol.md) · [Known limits](docs/multiplayer-architecture.md#limits)
+
+<details>
+<summary>Bot strategies, rendering and artwork</summary>
+
+- The [bots](apps/web/src/features/practice/bot.ts) use completed deliveries and the score. Chotu picks randomly. Sunny looks for repeated choices. Blaze also considers sequences, balls remaining, and the scoring rate needed to win.
+- The [match controller](apps/web/src/features/practice/useMatch.ts) handles timing, keyboard input, sound, and pauses. [Ball flight](apps/web/src/features/practice/Flight.tsx) uses the [same trajectories](apps/web/src/features/practice/flightPath.ts) for WebGL and the WebP fallback.
+- [CricketBall](apps/web/src/scenes/CricketBall.tsx) shares geometry across the three lobby balls. The [shader](apps/web/src/scenes/ball.frag) draws outlines, shading, and numbers. The [ball palette](apps/web/src/scenes/design.ts) gives each number a consistent color. All six playing balls show a neutral back before the reveal.
+- The [lobby scene](apps/web/src/scenes/Hero.tsx) loads a single React Three Fiber canvas, pauses behind dialogs, and falls back to local stills when WebGL is unavailable. Drag a ball to tilt it. Click it or press **Enter** or **Space** on a focused ball to make it bounce.
+- The [illustration guide](docs/illustrations.md) covers the stadium, mascots, and equipment. The [design reference](https://www.nothing-but-rockpaperscissors.com/en/) informed the compact navigation and responsive layout.
+
+</details>
+
+## Contribution guidelines
+
+1. **Start with a focused change.** For a bug, describe what happened, what you expected, and how to reproduce it. Include the browser and screen size for layout issues.
+2. **Create a branch** from the latest default branch of your fork or checkout. For example, run `git switch -c fix/mobile-scoreboard`.
+3. **Work in the relevant package.** Keep rules in the game engine and shared message formats in `packages/shared`. Update the [protocol guide](docs/multiplayer-protocol.md) when messages change. Follow the existing [Prettier configuration](.prettierrc.json).
+4. **Verify the change.** Add or update tests for changed behavior. Run the [checks below](#testing-and-screenshots). For UI changes, try a phone and desktop viewport. For multiplayer changes, check both players’ views in separate sessions.
+5. **Open a pull request.** Explain the problem, the change, and how you tested it. Link any related issue and include before-and-after screenshots for visual changes. Keep credentials, cookies, and local Wrangler state out of commits.
+
+## Testing and screenshots
+
+Install Chromium once for Playwright. Run these commands from the workspace root.
+
+```sh
+pnpm exec playwright install chromium
+pnpm test
+pnpm test:e2e
+pnpm build
+```
+
+- `pnpm test` runs the engine, bot, rendering, and Worker suites with Vitest. Use `pnpm test:worker` for the Worker suite alone.
+- `pnpm test:e2e` starts or reuses the local servers and runs Playwright in Chromium. Tests cover keyboard and touch controls, responsive layouts, rendering fallbacks, and two-player matches. Browser tests use emulated viewports.
+- `pnpm build` type-checks and bundles the client and Worker. Run `pnpm preview` to inspect the optimized web app at [localhost on port 4173](http://localhost:4173/). Use `pnpm dev` for multiplayer.
+
+<details>
+<summary>Screenshot gallery and capture commands</summary>
+
+**Lobby** · [320 × 568](docs/screenshots/one-wicket-320x568.png) · [375 × 812](docs/screenshots/one-wicket-375x812.png) · [390 × 844](docs/screenshots/one-wicket-390x844.png) · [430 × 932](docs/screenshots/one-wicket-430x932.png) · [768 × 1024](docs/screenshots/one-wicket-768x1024.png) · [844 × 390 landscape](docs/screenshots/one-wicket-844x390.png) · [1280 × 720](docs/screenshots/one-wicket-1280x720.png) · [1440 × 900](docs/screenshots/one-wicket-1440x900.png) · [1920 × 1080](docs/screenshots/one-wicket-1920x1080.png)
+
+**Practice** · [All 28 screenshots](docs/gameplay/README.md) · [Full match with sound](docs/gameplay/practice.mp4) · [Ball reveal](docs/gameplay/desktop/07-reveal.png)
+
+**Multiplayer** · [Two-player walkthrough](docs/multiplayer/README.md) · [Shot preview](docs/screenshots/shot-preview.png) · [Locked pick](docs/screenshots/locked-pick.png) · [Current score](docs/screenshots/current-ball.png)
+
+Run the capture commands with the corresponding server active. The development server supports repeatable practice matches at [`?practiceSeed=1`](http://localhost:5173/?practiceSeed=1). Production ignores this parameter.
+
+```sh
+# With pnpm dev running
+pnpm screenshots
+pnpm screenshots --still --scratch --dialogs 390x844 1440x900
+node tests/gameplay.mjs --save
+
+# Recordings require FFmpeg and ffprobe
+node tools/record-practice.mjs
+node tools/capture-online.mjs
+
+# With pnpm preview running
+LOBBY_URL=http://localhost:4173 pnpm test:e2e tests/lobby.spec.ts
+pnpm screenshots --build
+```
+
+</details>
+
+### Regenerating artwork
+
+The generated ball images are included. After changing the model, shader, type, or palette, inspect the [isolated ball](http://localhost:5173/material-proof?ball=6) with `pnpm dev` running. To refresh the stills, use ImageMagick 6 with WebP support and Playwright’s Chromium.
+
+```sh
+node tools/stills.mjs
+node tools/stills.mjs --play
+```
+
+## Cloudflare and deployment status
+
+[Wrangler configuration](apps/worker/wrangler.jsonc) defines two SQLite-backed Durable Object classes, `Matchmaker` and `GameRoom`. Wrangler applies the `v1` migration locally. There is no separate D1 migration step.
+
+The Worker build uses a dry run. The project has no production deployment. See [Cloudflare setup](docs/cloudflare-setup.md) for bindings, migration details, and release instructions.

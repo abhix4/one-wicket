@@ -1,0 +1,64 @@
+# Multiplayer architecture
+
+The browser has two ways to drive the same pitch. Practice runs the TypeScript engine locally. In an online game, a room is the sole writer of match state. The browser maps its assigned seat to the near side of the pitch and sends intentions.
+
+```mermaid
+flowchart LR
+  A[Desktop browser] -->|HTTP and WebSocket| W[Hono Worker]
+  B[Mobile browser] -->|HTTP and WebSocket| W
+  W -->|Session, admission, queue| M[Matchmaker]
+  M -->|Reserve both seats| G[GameRoom per code]
+  W -->|Room WebSocket| G
+  M --- S[(SQLite sessions and assignments)]
+  G --- R[(SQLite room snapshot and alarm)]
+  G --> E[Shared game engine]
+  P[Local bot practice] --> E
+```
+
+## Guest and room admission
+
+The [Worker](../apps/worker/src/index.ts) issues an opaque random HttpOnly session cookie. Its 24-hour lifetime is enforced by the server. The public player ID is independent of the credential. Names and avatar choices are validated on save and copied into the room at admission. An avatar change applies to future matches. The Worker checks browser origins for socket upgrades and rejects cross-site mutations. Durable Object requests are constructed afresh from the verified player. The browser cannot set a seat through a header or message.
+
+The [Matchmaker](../apps/worker/src/Matchmaker.ts) is the single directory for guest records, assignment pointers and one casual queue. Each queued ticket belongs to a hibernatable socket. Admission checks the player's current assignment and live tickets, then serializes the room reservation across the RPC with `blockConcurrencyWhile`. Two tabs cannot enqueue the same guest twice. The first two available guests get one new room. Neither a timer nor an empty queue creates a bot. Cancellation and socket closure remove live tickets. A connected player can wait indefinitely. An assignment that missed delivery to the browser can be recovered through the next guest request.
+
+Private hosts receive eight random characters from a 32-character alphabet. Room creation checks for collisions inside the target object and retries up to five times. Room attempts are limited to 20 per guest and 100 per client address per minute. Only a vacant friend seat accepts a new guest. Opening an invitation does not itself claim a new seat. The code survives name edits and becomes the URL for both players.
+
+## Room lifecycle
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting
+  Waiting --> Closed: unused invite or failed handoff
+  Waiting --> Starting: two connected ready seats
+  Starting --> Call: three seconds
+  Call --> Pick: odd or even
+  Pick --> Locked: two picks
+  Locked --> Reveal: server deadline
+  Reveal --> Role: toss
+  Role --> Pick: first innings
+  Reveal --> Result: delivery
+  Result --> Pick: another ball
+  Result --> Interval: wicket or innings limit
+  Interval --> Pick: chase or sudden death
+  Result --> Complete: decided match
+  Complete --> Starting: rematch accepted
+  Complete --> Closed: retention elapsed
+  Closed --> [*]
+```
+
+The [GameRoom](../apps/worker/src/GameRoom.ts) checks the current socket key and the requested match and delivery IDs before applying a move. It uses the [existing reducer](../packages/game-engine/src/index.ts) for every scoring decision. Repeated actions are bounded by a 128-entry recent ID list and the reducer's phase, turn and pick invariants. Rematches keep the room, seats and increasing version but replace all round data and the match ID.
+
+The [state projection](../apps/worker/src/state.ts) constructs an allow-listed view for each seat. Until reveal, the opponent's pick is null in every response, including reconnects. The game keeps public delivery history in canonical seat order. Clients discard duplicate versions and estimate server time from a sync round trip. Reveal and result have a small presentation buffer. A late client catches up to the current phase. The server never waits for an animation acknowledgement.
+
+## Time and failure handling
+
+- The two SQLite-backed namespaces use synchronous Durable Object KV storage. Each room persists participants, socket keys, engine state, deadlines, lock state, missed decisions, disconnect budget, recent actions and rematch status. Socket attachments identify the connection across hibernation. A new connection replaces an older one for the same seat.
+- Each room schedules its nearest deadline. Alarms and incoming actions check persisted timestamps. A duplicate alarm sees the next timestamp and cannot score a ball twice. Queue cleanup uses an ordered guest expiration index and short-lived rate buckets. No interval runs inside either object.
+- A number is due in 12 seconds. Toss and role choices allow 10 seconds. Missing a number produces a uniform random pick. Missing the call produces random parity. Missing a role defaults to batting. A manual decision resets that player's consecutive misses. Three misses forfeit the match. If both forfeit together the room closes without a winner.
+- Loss of a socket during play pauses the clock, including any locked choices. Each interruption allows up to 20 seconds, capped at 40 total per player per match. Reconnecting with the same cookie restores the seat and resumes the remaining duration. A connected opponent wins when grace runs out. Two absent players receive no victory.
+- A waiting invitation lasts 15 minutes. After pairing, both guests have 20 seconds to connect and become ready. A failed handoff closes the room. A rematch request waits 30 seconds. Unused results and expired invitation notices are removed after five minutes. The directory validates stale assignment pointers against the room on the next request.
+- The [Zustand transport](../apps/web/src/features/multiplayer/client.ts) uses exponential backoff with jitter. It syncs when a tab returns and probes once if a due update is missing. Normal operation uses no heartbeat. The [view adapter](../apps/web/src/features/multiplayer/OnlineGame.tsx) supplies the same match components used by practice.
+
+## Limits
+
+There is a single global queue and guest directory. Admission is serialized across room reservation, so this design favors correctness at modest traffic. Cross-object RPCs are not a distributed transaction. A runtime failure mid-reservation can leave an unused room until its timeout. An abrupt socket loss can take time for the network to detect. Grace begins when the room detects the loss. Losing the cookie loses access to a seat. There is no account recovery, ranked history, database of profiles or bot substitution. Tests cover local workerd and Chromium with emulated viewports. Production latency, load, device frame rates and native share dialogs need testing on the target infrastructure.

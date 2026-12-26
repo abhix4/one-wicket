@@ -1,0 +1,73 @@
+import { useStore } from 'zustand'
+import { online } from '../features/multiplayer/client'
+import { Mascot } from '../assets/mascots'
+import {
+  ChartNoAxesColumn,
+  ChevronDown,
+  CircleHelp,
+  Menu,
+  Play,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
+import { previewProfile } from '../features/lobby/fixtures'
+import type { OpenPanel } from '../features/lobby/modes'
+
+export function Header({
+  sound,
+  toggle,
+  open,
+}: {
+  sound: boolean
+  toggle: () => void
+  open: OpenPanel
+}) {
+  const guest = useStore(online, (s) => s.player)
+  return (
+    <header className="topbar">
+      <div className="top-inner flex items-center justify-between">
+        <a className="brand inline-flex items-center" href="./" aria-label="One Wicket home">
+          <img src="/ball.svg" alt="" />
+          <span>One Wicket</span>
+        </a>
+        <nav className="main-nav" aria-label="Main">
+          <a href="#play" aria-current="page">
+            <Play size={15} fill="currentColor" />
+            Play
+          </a>
+          <button onClick={() => open('rankings')}>
+            <ChartNoAxesColumn size={19} strokeWidth={3} />
+            Rankings
+          </button>
+          <button onClick={() => open('rules')}>
+            <CircleHelp size={18} strokeWidth={2.3} />
+            How to play
+          </button>
+        </nav>
+        <div className="account flex items-center">
+          <button
+            className="speaker"
+            data-audio-toggle
+            aria-label="Sound"
+            title={sound ? 'Mute sound' : 'Enable sound'}
+            aria-pressed={sound}
+            onClick={toggle}
+          >
+            {sound ? <Volume2 size={21} /> : <VolumeX size={21} />}
+          </button>
+          <span className="separator" />
+          <button className="guest" aria-label="Guest profile" onClick={() => open('profile')}>
+            <span className="avatar">
+              <Mascot character={guest?.avatar ?? 'player'} />
+            </span>
+            <span className="guest-name">{guest?.name ?? previewProfile.name}</span>
+            <ChevronDown size={16} />
+          </button>
+          <button className="hamburger" aria-label="Open menu" onClick={() => open('menu')}>
+            <Menu />
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}

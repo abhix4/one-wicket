@@ -1,0 +1,74 @@
+import { Hono } from 'hono'
+import { getCookie, setCookie } from 'hono/cookie'
+import { bodyLimit } from 'hono/body-limit'
+import { profileSchema, codeSchema, type Player } from '@one-wicket/shared'
+import { type Bindings, directory, roomFor, internalRequest } from './common'
+export { GameRoom } from './GameRoom'
+export { Matchmaker } from './Matchmaker'
+
+const api = new Hono<{ Bindings: Bindings; Variables: { guest: Player; ip: string } }>()
+const cookie = 'ow_session'
+api.onError((_err, c) => c.json({ error: 'UNAVAILABLE' }, 503))
+api.notFound((c) => c.json({ error: 'MISSING' }, 404))
+api.get('/api/health', (c) => c.json({ ok: true }))
+api.use('/api/*', bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'INVALID' }, 413) }))
+api.use('/api/*', async (c, next) => {
+  const origin = c.req.header('origin')
+  if (
+    (origin && origin !== new URL(c.req.url).origin) ||
+    (!origin && c.req.header('upgrade')) ||
+    c.req.header('sec-fetch-site') === 'cross-site'
+  )
+    return c.json({ error: 'DENIED' }, 403)
+  c.set('ip', c.req.header('cf-connecting-ip') || 'local')
+  if (c.req.method === 'POST' && c.req.path === '/api/guest') return next()
+  const guest = await directory(c.env).verify(getCookie(c, cookie))
+  if (!guest) return c.json({ error: 'SESSION' }, 401)
+  c.set('guest', guest)
+  return next()
+})
+api.post('/api/guest', async (c) => {
+  const session = await directory(c.env).session(getCookie(c, cookie), c.get('ip'))
+  if (!session) return c.json({ error: 'RATE' }, 429)
+  setCookie(c, cookie, session.token, {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: new URL(c.req.url).protocol === 'https:',
+    maxAge: 86400,
+  })
+  return c.json({ player: session.player, active: session.active })
+})
+api.put('/api/guest', async (c) => {
+  const profile = profileSchema.safeParse(await c.req.json().catch(() => null))
+  if (!profile.success) return c.json({ error: 'NAME' }, 400)
+  const player = await directory(c.env).edit(getCookie(c, cookie)!, profile.data)
+  return player ? c.json({ player }) : c.json({ error: 'SESSION' }, 401)
+})
+api.post('/api/rooms', async (c) => {
+  const created = await directory(c.env).reserve(c.get('guest'), c.get('ip'))
+  if ('error' in created) return c.json(created, 409)
+  return c.json({ type: 'ROOM_CREATED', code: created.code })
+})
+api.post('/api/rooms/:code/join', async (c) => {
+  const code = codeSchema.safeParse(c.req.param('code'))
+  if (!code.success) return c.json({ error: 'MISSING' }, 404)
+  const result = await directory(c.env).reserve(c.get('guest'), c.get('ip'), code.data)
+  return 'error' in result ? c.json(result, 409) : c.json(result)
+})
+api.post('/api/rooms/:code/leave', async (c) => {
+  const code = codeSchema.safeParse(c.req.param('code'))
+  if (!code.success) return c.json({ error: 'MISSING' }, 404)
+  await roomFor(c.env, code.data).leave(c.get('guest').id, c.req.query('matchId'))
+  return c.json({ ok: true })
+})
+api.get('/api/ws/:channel', async (c) => {
+  if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
+    return c.json({ error: 'INVALID' }, 426)
+  const key = c.req.param('channel')
+  if (key !== 'queue' && !codeSchema.safeParse(key).success)
+    return c.json({ error: 'MISSING' }, 404)
+  const stub = key === 'queue' ? directory(c.env) : roomFor(c.env, key)
+  return stub.fetch(internalRequest(c.get('guest')))
+})
+export default api

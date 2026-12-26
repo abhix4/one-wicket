@@ -1,0 +1,332 @@
+import { createStore } from 'zustand/vanilla'
+import {
+  serverEvent,
+  errors,
+  type Profile,
+  type Player,
+  type Problem,
+  type Snapshot,
+  type Intent,
+} from '@one-wicket/shared'
+
+type Status =
+  | 'DISCONNECTED'
+  | 'CONNECTING'
+  | 'CONNECTED'
+  | 'SEARCHING'
+  | 'MATCH_FOUND'
+  | 'IN_GAME'
+  | 'RECONNECTING'
+  | 'MATCH_COMPLETE'
+  | 'ERROR'
+type Destination = 'queue' | 'create' | 'friend' | 'invite' | 'room'
+type State = {
+  status: Status
+  screen: Destination | null
+  player?: Player
+  code: string
+  room?: Snapshot
+  since: number
+  offset: number
+  error?: Problem
+}
+const initial: State = { status: 'DISCONNECTED', screen: null, code: '', since: 0, offset: 0 }
+export const online = createStore<State>(() => initial)
+const set = online.setState
+const state = online.getState
+function problem(e: unknown): Problem {
+  return typeof e === 'string' && Object.hasOwn(errors, e) ? (e as Problem) : 'UNAVAILABLE'
+}
+async function request<T>(path: string, body?: Profile): Promise<T> {
+  const res = await fetch('/api/' + path, {
+    method: body ? 'PUT' : 'POST',
+    body: body && JSON.stringify(body),
+    headers: { 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  })
+  const data = await res.json()
+  if (!res.ok) throw problem(data.error)
+  return data
+}
+let guestRequest: Promise<{ player: Player; active: string | null }> | undefined
+export function guest() {
+  guestRequest ??= request<{ player: Player; active: string | null }>('guest')
+    .then((data) => {
+      set({ player: data.player })
+      return data
+    })
+    .finally(() => {
+      guestRequest = undefined
+    })
+  return guestRequest
+}
+export async function edit(profile: Profile) {
+  const { player } = await request<{ player: Player }>('guest', profile)
+  set({ player })
+}
+// Random UUIDs also work on a local HTTP LAN origin without crypto.randomUUID.
+function id() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-')
+}
+let ws: WebSocket | undefined
+let epoch = 0,
+  retries = 0,
+  delay = 0,
+  watchdog = 0,
+  backoff = 0,
+  highest = -1
+let overdue = 0
+let sync: { actionId: string; at: number } | undefined
+let pending: Snapshot | undefined
+function roomPath(code: string) {
+  history.replaceState({ playing: true, playerId: state().player?.id }, '', '/room/' + code)
+}
+function clearSocket() {
+  clearTimeout(delay)
+  clearTimeout(watchdog)
+  clearTimeout(backoff)
+  clearTimeout(overdue)
+  sync = undefined
+  pending = undefined
+  const old = ws
+  ws = undefined
+  old?.close()
+}
+function fail(reason: unknown) {
+  clearSocket()
+  set({ status: 'ERROR', error: problem(reason) })
+}
+export function send(intent: Intent) {
+  if (ws?.readyState !== WebSocket.OPEN) return
+  const actionId = id()
+  if (intent.type === 'REQUEST_STATE_SYNC') sync = { actionId, at: Date.now() }
+  ws.send(JSON.stringify({ ...intent, actionId }))
+}
+function showRoom(r: Snapshot) {
+  if (r.status === 'CLOSED') {
+    fail(r.notice === 'expired' ? 'EXPIRED' : 'LEFT')
+    return
+  }
+  set({
+    room: r,
+    status:
+      r.status === 'COMPLETE'
+        ? 'MATCH_COMPLETE'
+        : r.status === 'PLAYING'
+          ? 'IN_GAME'
+          : r.status === 'STARTING'
+            ? 'MATCH_FOUND'
+            : 'CONNECTED',
+    error: undefined,
+  })
+}
+function display(r: Snapshot, at: number) {
+  if (r.version <= highest) return
+  highest = r.version
+  // Only probe if an expected transition is overdue. Quiet rooms need no heartbeat.
+  clearTimeout(overdue)
+  const due = r.deadline ?? Math.min(...r.disconnects.filter((n): n is number => n !== null))
+  if (Number.isFinite(due))
+    overdue = window.setTimeout(
+      () => {
+        send({ type: 'REQUEST_STATE_SYNC' })
+        watchdog = window.setTimeout(retry, 3000)
+      },
+      Math.max(0, due - at) + 2200,
+    )
+  clearTimeout(delay)
+  pending = r
+  const wait = r.startedAt - at
+  if (wait > 0 && wait < 1000)
+    delay = window.setTimeout(() => {
+      if (pending === r) showRoom(r)
+    }, wait)
+  else showRoom(r)
+  if (r.status === 'WAITING' && !r.ready[r.seat]) send({ type: 'PLAYER_READY', matchId: r.matchId })
+}
+function retry() {
+  if (state().status === 'ERROR' || !state().screen) return
+  clearSocket()
+  if (retries >= 9) return fail('LOST')
+  set({ status: 'RECONNECTING' })
+  const attempt = epoch
+  backoff = window.setTimeout(
+    async () => {
+      if (attempt !== epoch) return
+      const { code, screen } = state()
+      try {
+        const old = state().player?.id
+        const result = await guest()
+        if (attempt !== epoch) return
+        if (old !== result.player.id) return fail('SESSION')
+        if (screen === 'queue' && result.active) return enter(result.active)
+        if (code && result.active !== code) return fail('LEFT')
+        connect(code || 'queue')
+      } catch {
+        if (attempt === epoch) retry()
+      }
+    },
+    Math.min(3500, 350 * 2 ** retries++) * (0.78 + Math.random() * 0.44),
+  )
+}
+function connect(channel: string) {
+  clearSocket()
+  highest = -1
+  const url = new URL('/api/ws/' + channel, location.href)
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  const socket = new WebSocket(url)
+  ws = socket
+  const started = Date.now()
+  watchdog = window.setTimeout(() => {
+    if (ws === socket) retry()
+  }, 6000)
+  socket.onclose = (e) => {
+    if (ws !== socket) return
+    if (e.code === 4001) return fail('REPLACED')
+    if (e.code === 4003) return fail('SESSION')
+    if (e.code === 4004) return fail('EXPIRED')
+    retry()
+  }
+  socket.onmessage = (event) => {
+    if (ws !== socket) return
+    let msg
+    try {
+      msg = serverEvent.parse(JSON.parse(event.data))
+    } catch {
+      return fail('UNAVAILABLE')
+    }
+    switch (msg.type) {
+      case 'ERROR':
+        if (msg.error === 'STALE') {
+          send({ type: 'REQUEST_STATE_SYNC' })
+          return
+        }
+        return fail(msg.error)
+      case 'CONNECTED':
+        set({ offset: msg.serverTime - (Date.now() + started) / 2 })
+        if (channel === 'queue') send({ type: 'JOIN_QUEUE' })
+        else {
+          send({ type: 'JOIN_ROOM' })
+          send({ type: 'REQUEST_STATE_SYNC' })
+        }
+        return
+      case 'QUEUE_JOINED':
+        clearTimeout(watchdog)
+        retries = 0
+        set({ status: 'SEARCHING', since: msg.since })
+        return
+      case 'MATCH_FOUND':
+        return enter(msg.code)
+      case 'QUEUE_LEFT':
+      case 'ROOM_CREATED':
+        return
+      default: {
+        if (!('state' in msg) || msg.state.code !== channel) return
+        clearTimeout(watchdog)
+        retries = 0
+        const now = Date.now()
+        if (sync && msg.ack === sync.actionId) {
+          set({ offset: msg.serverTime - (sync.at + now) / 2 })
+          sync = undefined
+        }
+        display(msg.state, now + state().offset)
+      }
+    }
+  }
+}
+function enter(code: string) {
+  roomPath(code)
+  set({ screen: 'room', code, status: 'CONNECTING' })
+  connect(code)
+}
+export async function startOnline(screen: Destination, code = '') {
+  const attempt = ++epoch
+  if (screen === 'friend') history.replaceState(null, '', '/')
+  retries = 0
+  clearSocket()
+  set({ ...initial, screen, code, room: undefined, error: undefined, status: 'CONNECTING' })
+  try {
+    const { active } = await guest()
+    if (attempt !== epoch) return
+    if (active && (!code || active === code)) return enter(active)
+    if (
+      screen === 'room' &&
+      history.state?.playing &&
+      history.state?.playerId !== state().player?.id
+    )
+      return fail('SESSION')
+    if (screen === 'queue') return connect('queue')
+    if (screen === 'friend' || screen === 'invite') {
+      set({ status: 'CONNECTED' })
+      return
+    }
+    const result = await request<{ code: string }>(
+      screen === 'create' ? 'rooms' : 'rooms/' + encodeURIComponent(code) + '/join',
+    )
+    if (attempt === epoch) enter(result.code)
+    else await request('rooms/' + result.code + '/leave')
+  } catch (e) {
+    if (attempt === epoch) fail(e)
+  }
+}
+export function retryOnline() {
+  const { screen, code } = state()
+  if (screen) void startOnline(screen, code)
+}
+export async function leaveOnline(next?: 'queue') {
+  const { screen, code, room, error } = state()
+  const ticket = ++epoch
+  if (screen === 'queue' && error !== 'DUPLICATE') send({ type: 'LEAVE_QUEUE' })
+  if (room && error !== 'REPLACED') send({ type: 'LEAVE_MATCH', matchId: room.matchId })
+  clearSocket()
+  history.replaceState(null, '', '/')
+  set({ ...initial, room: undefined, error: undefined })
+  if (screen === 'room' && code && error !== 'REPLACED') {
+    try {
+      await request('rooms/' + code + '/leave' + (room ? '?matchId=' + room.matchId : ''))
+    } catch {
+      /* Disconnect grace covers an offline exit. */
+    }
+  }
+  if (next && epoch === ticket) void startOnline(next)
+}
+export function resumeOnLoad() {
+  if (state().screen) return
+  const code = location.pathname.match(/^\/room\/([^/]*)\/?$/)?.[1]
+  if (code !== undefined)
+    void startOnline(history.state?.playing ? 'room' : 'invite', code.toUpperCase())
+}
+export function monitor() {
+  function syncNow() {
+    if (document.visibilityState === 'visible' && state().room) send({ type: 'REQUEST_STATE_SYNC' })
+  }
+  function lost() {
+    if (ws) retry()
+  }
+  function restored() {
+    if (state().status === 'RECONNECTING') {
+      clearTimeout(backoff)
+      retries = 0
+      retry()
+    } else syncNow()
+  }
+  addEventListener('offline', lost)
+  addEventListener('online', restored)
+  document.addEventListener('visibilitychange', syncNow)
+  resumeOnLoad()
+  return () => {
+    removeEventListener('offline', lost)
+    removeEventListener('online', restored)
+    document.removeEventListener('visibilitychange', syncNow)
+  }
+}

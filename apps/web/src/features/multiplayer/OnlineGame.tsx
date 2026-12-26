@@ -1,0 +1,148 @@
+import { useEffect, useMemo, useState, useRef } from 'react'
+import { other, type Game, type Ball } from '@one-wicket/game-engine'
+import type { Snapshot } from '@one-wicket/shared'
+import type { Sound } from '../../lib/sound'
+import { MatchSurface } from '../practice/Practice'
+import { useCues } from '../practice/useMatch'
+import type { Match } from '../practice/controller'
+import { send, leaveOnline } from './client'
+
+// The pitch always places the local player on the left. Only swap the view.
+function perspective(r: Snapshot): Game {
+  const g = r.game
+  const game: Game =
+    r.seat === 0
+      ? { ...g }
+      : {
+          ...g,
+          picks: [g.picks[1], g.picks[0]],
+          winner: g.winner === undefined ? undefined : other(g.winner),
+          toss: g.toss && {
+            ...g.toss,
+            winner: other(g.toss.winner),
+            moves: [g.toss.moves[1], g.toss.moves[0]],
+          },
+          innings: g.innings.map((i) => ({
+            ...i,
+            batter: other(i.batter),
+            history: i.history.map((d) => ({ ...d, moves: [d.moves[1], d.moves[0]] })),
+          })),
+        }
+  if (game.phase === 'PICK' && game.picks[0] !== null) game.phase = 'LOCKED'
+  return game
+}
+export function OnlineGame({
+  room: r,
+  sound,
+  now,
+  lost,
+}: {
+  room: Snapshot
+  sound: Sound
+  now: number
+  lost: boolean
+}) {
+  const [dialog, show] = useState<'exit' | 'change' | null>(null)
+  const s = r.seat,
+    o = other(s),
+    opponent = r.players[o]!
+  const lockedFirst = useRef('')
+  if (r.game.phase === 'PICK' && r.locked[s]) lockedFirst.current = r.deliveryId
+  const key = [r.matchId, r.game.phase, r.game.turn, r.game.picks[s], r.locked[o]].join('/')
+  const game = useMemo(() => perspective(r), [key])
+  const seconds = Math.max(
+    0,
+    Math.ceil((r.deadline === null ? (r.remaining ?? 0) : r.deadline - now) / 1000),
+  )
+  const frozen = lost || r.remaining !== null
+  const picking = game.phase === 'PICK' && !frozen && !dialog
+  const chosen = useRef('')
+  function pick(number: Ball) {
+    if (!picking || chosen.current === r.deliveryId) return
+    chosen.current = r.deliveryId
+    send({ type: 'SELECT_NUMBER', matchId: r.matchId, deliveryId: r.deliveryId, number })
+  }
+  useEffect(() => {
+    if (!picking) return
+    chosen.current = ''
+    function onKey(e: KeyboardEvent) {
+      if (/^[1-6]$/.test(e.key) && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey)
+        pick(Number(e.key) as Ball)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [picking, key, r.version])
+  const lastCue = useRef('')
+  const cueId = r.deliveryId + game.phase + seconds
+  const canAct =
+    picking ||
+    (game.phase === 'CALL' && s === 0) ||
+    (game.phase === 'ROLE' && game.toss?.winner === 0)
+  useEffect(() => {
+    if (canAct && !frozen && seconds <= 3 && seconds > 0 && lastCue.current !== cueId) {
+      sound.fx('hover')
+      lastCue.current = cueId
+    }
+  }, [cueId, canAct, frozen, sound, seconds])
+  useCues(game, sound.fx)
+  const auto =
+    r.automatic[s] && r.automatic[o]
+      ? 'Both picks were automatic.'
+      : r.automatic[s]
+        ? 'Your move was automatic.'
+        : r.automatic[o]
+          ? opponent.name + ' had an automatic move.'
+          : ''
+  const match: Match = {
+    mode: r.mode,
+    state: r,
+    game,
+    seconds,
+    frozen,
+    auto,
+    count: seconds,
+    rival: { name: opponent.name, character: opponent.avatar },
+    lag: 0,
+    now,
+    alreadyLocked: r.locked[o] && lockedFirst.current === r.deliveryId,
+    ready: r.locked[o],
+    pick,
+    send(a) {
+      if (frozen) return
+      if (a.type === 'call') send({ type: 'CHOOSE_ODD_EVEN', call: a.call, matchId: r.matchId })
+      if (a.type === 'role') send({ type: 'CHOOSE_ROLE', role: a.role, matchId: r.matchId })
+    },
+    action(type) {
+      send({ type, matchId: r.matchId })
+    },
+  }
+  return (
+    <>
+      <MatchSurface
+        match={match}
+        sound={sound}
+        dialog={dialog}
+        show={show}
+        home={() => void leaveOnline()}
+        change={() => void leaveOnline('queue')}
+      />
+      {frozen && (
+        <div className="reconnect" role="status">
+          <div>
+            <img src="/pick-0.webp" alt="" />
+            <strong>
+              {lost ? 'Connection lost. Trying to reconnect…' : 'Your opponent has disconnected.'}
+            </strong>
+            {r.disconnects[o] && (
+              <p>
+                Waiting for {opponent.name} ·{' '}
+                {Math.max(0, Math.ceil((r.disconnects[o] - now) / 1000))}s
+              </p>
+            )}
+            <button onClick={() => show('exit')}>Exit match</button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
