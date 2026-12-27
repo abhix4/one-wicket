@@ -67,20 +67,6 @@ function Details({
   open: OpenPanel
   close: () => void
 }) {
-  if (panel === 'menu')
-    return (
-      <>
-        <h2 id="panel-title">One Wicket</h2>
-        <button className="menu-link" onClick={close}>
-          Play
-          <ArrowRight />
-        </button>
-        <button className="menu-link" onClick={() => open('rules')}>
-          How to play
-          <ArrowRight />
-        </button>
-      </>
-    )
   if (panel === 'profile')
     return (
       <>

@@ -94,7 +94,11 @@ export default function Sheet({
       ref={ref}
       aria-labelledby="setup-title"
       className="setup-sheet"
-      onCancel={close}
+      onCancel={(event) => {
+        // React also sends portal events to the practice dialog underneath.
+        event.stopPropagation()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close()
       }}

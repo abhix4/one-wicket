@@ -13,9 +13,8 @@ dialog.setup-sheet {
     calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))
   );
   background: var(--cream);
-  border: 3px solid var(--deep);
-  box-shadow: 4px 6px var(--deep);
-  border-radius: 26px;
+  box-shadow: 0 6px #b7aa83;
+  border-radius: 8px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -45,9 +44,12 @@ dialog.setup-sheet {
 .setup-sheet h2 {
   margin: 0;
   padding: 0;
-  font-size: min(1.8rem, 12vw);
-  font-weight: 850;
-  letter-spacing: -0.04em;
+  font-size: min(2.1rem, 11vw);
+  font-size: clamp(24px, 4cqh, 36px);
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.018em;
   outline: 0;
 }
 .setup-sheet button,
@@ -81,11 +83,11 @@ dialog.setup-sheet {
   background: var(--field);
   color: var(--cream);
   padding: 14px;
-  border-radius: 16px;
+  border-radius: 4px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 2px solid var(--deep);
+  border: 0;
 }
 .setup-banner:after {
   content: '';
@@ -144,16 +146,14 @@ dialog.setup-sheet {
 }
 .setup-sheet .format-options button,
 .over-step {
-  border-radius: 12px;
-  background: #fffef9;
-  border: 1.5px solid #b1bfb0;
-  box-shadow: 0 2px #b1bfb0;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid #8a9d8e;
 }
 .setup-sheet .format-options button[aria-pressed='true'] {
   background: var(--field);
   color: var(--cream);
-  box-shadow: 0 2px var(--deep);
-  border-color: var(--deep);
+  border-color: var(--field);
 }
 .setup-sheet .finish-options {
   display: flex;
@@ -201,7 +201,7 @@ dialog.setup-sheet {
   text-align-last: center;
 }
 .over-step button {
-  border-radius: 10px;
+  border-radius: 4px;
 }
 .setup-sheet .presets {
   grid-template-columns: repeat(6, 1fr);
@@ -258,9 +258,8 @@ dialog.setup-sheet {
 }
 .setup-sheet .confirm-format {
   background: var(--gold);
-  border: 2px solid var(--deep);
-  border-radius: 14px;
-  box-shadow: 1px 3px var(--deep);
+  border-radius: 4px;
+  box-shadow: 0 3px #bd782d;
   width: 63%;
   min-height: 50px;
   padding: 4px 8px;
@@ -290,7 +289,7 @@ dialog.setup-sheet {
   }
   .setup-box {
     max-height: calc(100dvh - env(safe-area-inset-top) - 7px);
-    border-radius: 24px 24px 0 0;
+    border-radius: 10px 10px 0 0;
     box-shadow: none;
     border-bottom: none;
   }
@@ -329,7 +328,7 @@ dialog.setup-sheet {
 @media (max-height: 460px) {
   .setup-box {
     max-height: 97dvh;
-    border-radius: 17px;
+    border-radius: 7px;
   }
   .setup-sheet header {
     padding-block: 4px;

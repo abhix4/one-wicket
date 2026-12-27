@@ -15,7 +15,7 @@ try {
   const selected = process.argv.slice(2).filter((s) => /^\d+x\d+$/.test(s))
   const fallback = process.argv.includes('--still')
   const scratch = process.argv.includes('--scratch')
-  const dir = scratch ? '/tmp' : 'docs/screenshots'
+  const dir = scratch ? '/tmp' : 'artifacts/screenshots'
   const page = await browser.newPage({
     reducedMotion: fallback ? 'reduce' : 'no-preference',
     deviceScaleFactor: 1,

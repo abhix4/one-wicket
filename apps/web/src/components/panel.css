@@ -11,7 +11,7 @@ dialog {
   max-height: none;
 }
 dialog::backdrop {
-  background: #021d17ae;
+  background: #031e1bd1;
   backdrop-filter: blur(2px);
 }
 .panel {
@@ -20,14 +20,15 @@ dialog::backdrop {
   overflow: auto;
   padding: 32px;
   background: var(--cream);
-  border-radius: 24px;
-  outline: 3px solid var(--deep);
-  box-shadow: 4px 8px var(--deep);
+  border-radius: 8px;
+  box-shadow: 0 6px 0 #b7aa83;
 }
 .panel h2 {
-  font-size: 30px;
-  letter-spacing: -0.04em;
-  font-weight: 800;
+  font-size: 34px;
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.018em;
   line-height: 1.15;
   padding-right: 25px;
 }
@@ -52,7 +53,7 @@ dialog::backdrop {
 .action,
 .menu-link {
   margin-top: 22px;
-  border-radius: 12px;
+  border-radius: 5px;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -95,6 +96,6 @@ dialog::backdrop {
     padding: 26px 20px;
   }
   .panel h2 {
-    font-size: 26px;
+    font-size: 30px;
   }
 }

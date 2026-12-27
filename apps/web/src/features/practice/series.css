@@ -5,8 +5,8 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
   padding: 0.28em 1em;
-  background: #063e39ad;
-  border-radius: 20px;
+  background: #062f27a1;
+  border-radius: 3px;
   white-space: nowrap;
 }
 .series-progress strong {
@@ -152,7 +152,7 @@
   font-size: min(9.5vw, 7.5cqh, 65px);
 }
 .series-card {
-  border-radius: 20px;
+  border-radius: 6px;
   background: var(--deep);
   width: 100%;
   margin-top: 1cqh;
@@ -165,7 +165,8 @@
   justify-content: space-between;
   gap: 6px;
   padding: 1.5cqh 5%;
-  border-radius: 20px 20px 0 0;
+  border-radius: 6px 6px 0 0;
+  border-top: 2px solid #7b9370;
   background: #09272b;
   font-size: clamp(14px, 2.25cqh, 20px);
   color: var(--mint);
@@ -189,7 +190,7 @@
   overflow: auto;
   scrollbar-width: thin;
   max-height: 40cqh;
-  border-radius: 0 0 20px 20px;
+  border-radius: 0 0 6px 6px;
   overscroll-behavior: contain;
 }
 .series-table p {

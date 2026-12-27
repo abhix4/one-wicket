@@ -1,8 +1,8 @@
 import type { Format } from '@one-wicket/game-engine'
 import { Setup } from '../setup/Setup'
 import { summary } from '../setup/format'
-import { Mascot } from '../../assets/mascots'
-import { ArrowRight, CircleHelp } from 'lucide-react'
+import { Kit } from './Kit'
+import { ArrowRight, CirclePlay } from 'lucide-react'
 import { m as motion } from 'motion/react'
 import { modes, type OpenPanel } from './modes'
 
@@ -21,17 +21,12 @@ export function Choices({
     <div className="choices">
       <div className="headline">
         <h1>
-          Six balls.
-          <svg className="rays" viewBox="0 0 59 58" aria-hidden>
-            <path d="M2 31C3 24 8 4 14 4c5 0 3 7 1 10L6 33c-2 3-5 2-4-2M14 37C22 24 37 11 43 11c4 0 5 5 1 8L18 40c-4 3-6 1-4-3M22 47C37 41 53 37 55 44s-19 6-31 8c-5 1-6-3-2-5" />
-          </svg>
-          <br />
-          <span>One wicket.</span>
+          <span>Six balls.</span> <span>One wicket.</span>
         </h1>
         <p>
-          Pick 1–6. The batter scores their pick.
+          Pick 1–6. The batter scores their number.
           <br />
-          Match it as the bowler and they’re out!
+          If both picks match, the batter’s out.
         </p>
       </div>
       <motion.div
@@ -41,7 +36,7 @@ export function Choices({
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.28 }}
       >
-        {modes.map(({ name, id, art, description }, i) => {
+        {modes.map(({ name, id, description }, i) => {
           const option = (
             <button
               key={id}
@@ -59,7 +54,7 @@ export function Choices({
                 open(id)
               }}
             >
-              <Mascot className="mode-icon" character={art} />
+              <Kit mode={id} />
               <span className="match-copy">
                 <strong>{name}</strong>
                 <span id={id + '-hint'}>{id === 'casual' ? summary(format) : description}</span>
@@ -77,7 +72,7 @@ export function Choices({
           )
         })}
         <button className="learn" onClick={() => open('rules')}>
-          <CircleHelp size={17} /> How to play
+          <CirclePlay size={19} /> How to play
         </button>
       </motion.div>
     </div>

@@ -11,26 +11,23 @@ dialog.practice-dialog {
 .levels {
   display: flex;
   flex-direction: column;
-  gap: 13px;
-  margin-top: 24px;
+  gap: 0;
+  margin-top: 12px;
+  border-block: 1px solid #0b392e40;
 }
 .difficulty {
   display: flex;
   align-items: center;
   text-align: left;
   gap: 16px;
-  border-radius: 15px;
-  padding: 12px 14px;
-  background: var(--mint);
-  outline: 2px solid var(--deep);
-  box-shadow: 1px 4px var(--deep);
-  transition: transform 0.15s;
+  padding: 12px 6px;
+  transition: background 0.15s;
 }
-.difficulty:nth-child(2) {
-  background: var(--gold);
+.difficulty + .difficulty {
+  border-top: 1px solid #0b392e32;
 }
-.difficulty:nth-child(3) {
-  background: #ffb5aa;
+.difficulty:hover {
+  background: #eae7cf;
 }
 .difficulty:focus-visible {
   outline: 3px solid var(--field);
@@ -45,16 +42,17 @@ dialog.practice-dialog {
 }
 .difficulty strong {
   display: block;
-  font-size: 21px;
-  font-weight: 780;
-  letter-spacing: -0.03em;
+  font-size: 25px;
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.018em;
 }
 .difficulty small {
   display: block;
   font-size: 14px;
   line-height: 1.23;
 }
-.difficulty:hover,
 .role-button:hover,
 .gold-button:hover {
   transform: translateY(-3px);
@@ -196,7 +194,7 @@ dialog.practice-dialog {
   margin: auto;
   width: min(92vw, 1480px);
   height: 92%;
-  border: 4px solid var(--line);
+  border: 2px solid var(--line);
   opacity: 0.5;
   border-radius: 50%;
   transform: rotate(-2deg);
@@ -224,10 +222,12 @@ dialog.practice-dialog {
 .toss-title h1,
 .instruction h2 {
   font-size: clamp(40px, min(6.1vw, 10cqh), 90px);
-  font-weight: 800;
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.018em;
   line-height: 1.02;
-  letter-spacing: -0.037em;
-  text-shadow: 0.035em 0.05em var(--deep);
+  text-shadow: -0.028em 0.04em #052d26;
 }
 .center-scene p,
 .center-scene h2 {
@@ -248,9 +248,9 @@ dialog.practice-dialog {
   min-height: 44px;
   background: var(--gold);
   color: var(--deep);
-  border-radius: 17px;
-  box-shadow: var(--lift);
-  border: 2px solid var(--deep);
+  border-radius: 5px;
+  box-shadow: 0 4px #bd782d;
+  border: 2px solid transparent;
   padding: 15px clamp(26px, 4vw, 60px);
   margin-top: 18px;
   display: flex;
@@ -258,8 +258,8 @@ dialog.practice-dialog {
   align-items: center;
   justify-content: center;
   font-size: clamp(18px, min(2vw, 3.1cqh), 23px);
-  font-weight: 750;
-  letter-spacing: -0.023em;
+  font-weight: 710;
+  letter-spacing: -0.012em;
   transition:
     transform 0.16s,
     filter 0.16s;
@@ -297,8 +297,8 @@ dialog.practice-dialog {
   --coin-edge: #eb9832;
 }
 .coin.silver {
-  --coin-edge: #9574e6;
-  background: var(--lilac);
+  --coin-edge: #bcab87;
+  background: var(--cream);
 }
 .coins button:hover .coin {
   transform: perspective(820px) translateY(-8px) rotateX(3deg) rotate(5deg);
@@ -335,7 +335,8 @@ dialog.practice-dialog {
   transition: transform 0.18s;
 }
 .role-button:nth-child(2) {
-  background: var(--lilac);
+  background: var(--cream);
+  box-shadow: 0 4px #b7aa83;
 }
 .over {
   display: flex;
@@ -412,7 +413,8 @@ dialog.practice-dialog {
 }
 .scorecard {
   background: var(--deep);
-  border-radius: 20px;
+  border-radius: 6px;
+  border-block: 2px solid #7b9370;
   margin: 1.6cqh 0 0.4cqh;
   width: 100%;
   padding: 1.5cqh 5% 0;
@@ -461,6 +463,10 @@ dialog.practice-dialog {
   flex: 0 0 12%;
   text-align: right;
   font-size: clamp(24px, 4cqh, 36px);
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-weight: 400;
+  letter-spacing: 0.018em;
 }
 .line-score .innings-overs + b {
   flex-basis: 2em;
@@ -586,13 +592,13 @@ dialog.practice-dialog {
     font-size: 13px;
   }
   .difficulty strong {
-    font-size: 18px;
+    font-size: 22px;
   }
   .difficulty .lucide {
     width: 16px;
   }
   .practice-dialog .panel h2 {
-    font-size: 24px;
+    font-size: 28px;
   }
   .result-sheet {
     padding: 0;
@@ -686,6 +692,7 @@ dialog.practice-dialog {
   accent-color: var(--ink);
 }
 .difficulty .practice-total {
+  font-family: 'Outfit Variable', sans-serif;
   display: inline-block;
   margin-left: 10px;
   font-weight: 590;
@@ -711,7 +718,7 @@ dialog.practice-dialog {
   .levels {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    gap: 0;
     margin-top: 12px;
   }
   .difficulty {
@@ -726,8 +733,12 @@ dialog.practice-dialog {
   .difficulty .lucide {
     display: none;
   }
+  .difficulty + .difficulty {
+    border-top: 0;
+    border-left: 1px solid #0b392e32;
+  }
   .difficulty strong {
-    font-size: 17px;
+    font-size: 20px;
   }
   .difficulty small {
     font-size: 13px;

@@ -16,7 +16,7 @@ dialog.how-to {
 }
 .how-to h2 {
   font-size: clamp(1.65rem, 3vw, 2.4rem);
-  letter-spacing: -0.04em;
+  letter-spacing: 0.015em;
   margin-bottom: 0.5em;
   padding-right: 44px;
 }

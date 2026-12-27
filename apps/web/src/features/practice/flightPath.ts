@@ -1,6 +1,6 @@
 import { other, type Game, type Seat } from '@one-wicket/game-engine'
 
-export interface Mark {
+interface Mark {
   x: number
   y: number
   size: number

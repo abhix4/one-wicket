@@ -387,7 +387,7 @@ export async function leaveOnline(next?: 'queue' | 'create', format?: Format) {
       format ?? (room?.mode === 'CASUAL' ? room.series.format : quickPlay()),
     )
 }
-export function resumeOnLoad() {
+function resumeOnLoad() {
   if (state().screen) return
   const code = location.pathname.match(/^\/room\/([^/]*)\/?$/)?.[1]
   if (code !== undefined)

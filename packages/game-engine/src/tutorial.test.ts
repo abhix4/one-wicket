@@ -1,46 +1,62 @@
 import { it, expect } from 'vitest'
-import { recording } from '../../../tools/tutorial/fixture'
-import { balls, needed, remaining, transition } from './index'
-import { lastBall } from './lastBall'
+import {
+  balls,
+  lastBall,
+  needed,
+  quickPlay,
+  remaining,
+  reset,
+  transition,
+  type Ball,
+} from './index'
 
-it('Four to win follows the edit, revealing both numbers before scoring', () => {
-  const { toss, mira, interval, chase, final } = recording()
-  expect(toss.result.toss).toEqual({ sum: 7, parity: 'Odd', winner: 0, moves: [4, 3] })
-  for (const [i, innings] of [mira, chase].entries()) {
-    const expected = i ? [1, 4, 6, 9, 10, 14] : [4, 10, 13, 13]
-    const pairs = i
-      ? [
-          [1, 3],
-          [3, 5],
-          [2, 1],
-          [3, 4],
-          [1, 6],
-          [4, 6],
-        ]
-      : [
-          [2, 4],
-          [1, 6],
-          [5, 3],
-          [2, 2],
-        ]
-    expect(innings.map(({ reveal }) => reveal.picks)).toEqual(pairs)
-    expect(innings.map(({ result }) => result.innings[i].score)).toEqual(expected)
-    for (const { pick, locked, reveal, result } of innings) {
-      expect([pick, locked, reveal, result].map((g) => g.phase)).toEqual([
-        'PICK',
-        'LOCKED',
-        'REVEAL',
-        'RESULT',
-      ])
-      expect(pick.innings[i].batter).toBe(i ? 0 : 1)
-      expect(reveal.innings[i]).toEqual(pick.innings[i])
-    }
+it('Four to win reveals both numbers before scoring and reaches the last-ball challenge', () => {
+  const format = quickPlay()
+  expect(format).toMatchObject({ matches: 1, overs: [1] })
+  let game = transition(reset(format.overs[0]), { type: 'call', call: 'Odd' })
+
+  function play(you: Ball, mira: Ball) {
+    expect(game.phase).toBe('PICK')
+    const { turn } = game
+    const first = transition(game, { type: 'pick', seat: 0, number: you, turn })
+    const locked = transition(first, { type: 'pick', seat: 1, number: mira, turn })
+    expect(locked.phase).toBe('LOCKED')
+    const reveal = transition(locked, { type: 'advance' })
+    expect(reveal.phase).toBe('REVEAL')
+    expect(reveal.picks).toEqual([you, mira])
+    expect(reveal.innings).toEqual(game.innings)
+    game = transition(reveal, { type: 'advance' })
   }
-  expect(interval.phase).toBe('BREAK')
-  expect(interval.innings[0].history.at(-1)?.wicket).toBe(true)
-  expect(chase[5].pick.innings[1]).toEqual(lastBall().innings[0])
-  expect(final.phase).toBe('COMPLETE')
-  expect(final.winner).toBe(0)
+
+  function delivery(you: Ball, mira: Ball, score: number) {
+    play(you, mira)
+    expect(game.phase).toBe('RESULT')
+    expect(game.innings.at(-1)?.score).toBe(score)
+    game = transition(game, { type: 'advance' })
+  }
+
+  play(4, 3)
+  expect(game.toss).toEqual({ sum: 7, parity: 'Odd', winner: 0, moves: [4, 3] })
+  game = transition(game, { type: 'role', seat: 0, role: 'Bowl' })
+  expect(game.innings[0].batter).toBe(1)
+  delivery(2, 4, 4)
+  delivery(1, 6, 10)
+  delivery(5, 3, 13)
+  delivery(2, 2, 13)
+  expect(game.phase).toBe('BREAK')
+  expect(game.innings[0].history.at(-1)?.wicket).toBe(true)
+
+  game = transition(game, { type: 'advance' })
+  expect(game.innings[1].batter).toBe(0)
+  delivery(1, 3, 1)
+  delivery(3, 5, 4)
+  delivery(2, 1, 6)
+  delivery(3, 4, 9)
+  delivery(1, 6, 10)
+  expect(game.innings[1]).toEqual(lastBall().innings[0])
+  delivery(4, 6, 14)
+  expect(game.phase).toBe('COMPLETE')
+  expect(game.winner).toBe(0)
 })
 
 it('the challenge supports every final ball, including a tie or matching four', () => {

@@ -10,7 +10,7 @@ try {
     const [width, height] = screen.split('x').map(Number)
     const mobile = width <= 500
     const dir = args.includes('--save')
-      ? 'docs/gameplay/' + (mobile ? 'mobile' : 'desktop')
+      ? 'artifacts/gameplay/' + (mobile ? 'mobile' : 'desktop')
       : '/tmp/practice-' + screen
     mkdirSync(dir, { recursive: true })
     const page = await browser.newPage({

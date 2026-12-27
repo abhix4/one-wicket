@@ -1,8 +1,8 @@
 import type { Format } from '@one-wicket/game-engine'
 export const isQuick = (f: Format) => f.matches === 1 && f.overs[0] === 1
 export const mixed = (f: Format) => f.overs.some((n) => n !== f.overs[0])
-export const majority = (f: Format) => Math.floor(f.matches / 2) + 1
-export const title = (f: Format) =>
+const majority = (f: Format) => Math.floor(f.matches / 2) + 1
+const title = (f: Format) =>
   f.matches === 1
     ? isQuick(f)
       ? 'Quick play'

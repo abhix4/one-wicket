@@ -1,9 +1,6 @@
 import { test, expect, type Browser } from '@playwright/test'
 import type { Snapshot } from '../packages/shared/src'
-import { writeFileSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { execFileSync } from 'node:child_process'
 
 const local = process.env.LOBBY_URL || 'http://localhost:5173'
 if (!['localhost', '127.0.0.1'].includes(new URL(local).hostname)) throw Error('Use a local server')
@@ -13,20 +10,18 @@ type Guest = Awaited<ReturnType<typeof guest>>
 type Pair = [Guest, Guest]
 type Turn = [number, number]
 type Probe = Window & { roomSocket?: WebSocket; lastPick?: string; releaseRematch?: () => void }
-async function guest(browser: Browser, mobile: boolean, recording?: string) {
+async function guest(browser: Browser, mobile: boolean) {
   const viewport = mobile ? { width: 390, height: 844 } : { width: 1280, height: 844 }
   const context = await browser.newContext({
     baseURL: local,
     viewport,
     isMobile: mobile,
     hasTouch: mobile,
-    reducedMotion: recording ? 'no-preference' : 'reduce',
-    recordVideo: recording ? { dir: recording, size: viewport } : undefined,
+    reducedMotion: 'reduce',
   })
   // Preserve real browser credentials, transport and server. Retain the last move
   // locally to exercise a duplicate frame and a late packet after a rematch.
-  await context.addInitScript((fallback) => {
-    if (fallback) Object.defineProperty(navigator, 'hardwareConcurrency', { value: 2 })
+  await context.addInitScript(() => {
     const send = WebSocket.prototype.send
     WebSocket.prototype.send = function (data) {
       if (this.url.includes('/api/ws/') && typeof data === 'string') {
@@ -36,7 +31,7 @@ async function guest(browser: Browser, mobile: boolean, recording?: string) {
       }
       return send.call(this, data)
     }
-  }, !!recording)
+  })
   const page = await context.newPage()
   const frames: Frame[] = []
   const errors: string[] = []
@@ -68,7 +63,7 @@ async function guest(browser: Browser, mobile: boolean, recording?: string) {
       { timeout: 11000 },
     )
   const state = () => frames.filter((f) => f.state).at(-1)?.state!
-  return { context, page, frames, state, errors, click, button, phase, markerAt: 0 }
+  return { context, page, frames, state, errors, click, button, phase }
 }
 
 async function ready([a, b]: Pair, joined = false) {
@@ -161,12 +156,9 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
   browser,
 }) => {
   test.setTimeout(80000)
-  const dir = process.env.RECORD_DUEL ? mkdtempSync(join(tmpdir(), 'ow-duel-')) : undefined
-  const pair: Pair = await Promise.all([guest(browser, false, dir), guest(browser, true, dir)])
+  const pair: Pair = await Promise.all([guest(browser, false), guest(browser, true)])
   const [a, b] = pair
   const third = await guest(browser, true)
-  let from = 0,
-    to = 0
   try {
     await ready(pair, true)
     await third.page.goto(a.page.url())
@@ -207,11 +199,9 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
     await a.phase('PICK')
     await expect.poll(() => a.state().locked).toEqual([false, true])
     expect(a.state().game.picks).toEqual([null, null])
-    from = Date.now()
     await b.context.setOffline(true)
     await expect(a.page.locator('.reconnect')).toContainText('disconnected')
     await expect(b.page.locator('.reconnect')).toContainText(/within (1\d|20)s/)
-    if (dir) await a.page.waitForTimeout(1450) // let the countdown read in the recording
     await b.context.setOffline(false)
     await expect(a.page.locator('.reconnect')).toHaveCount(0, { timeout: 9500 })
     await expect(b.page.locator('.locked-text')).toContainText('You picked 4')
@@ -221,28 +211,6 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
     await finish(pair, 1)
     expect(a.state().game.innings.map((i) => i.score)).toEqual([3, 4])
     await expect(b.page.locator('.result-sheet')).toContainText('You won by 1 wicket.')
-    if (dir) await a.page.waitForTimeout(1900) // hold final scorecards on screen
-    to = Date.now()
-    if (dir) {
-      // Calibration outside the clip. Map a distinct frame in each recording
-      // to wall time without aligning on a reveal or altering gameplay speed.
-      await a.page.waitForTimeout(250)
-      await Promise.all(
-        pair.map(async (g) => {
-          g.markerAt = await g.page.evaluate(async () => {
-            const marker = document.createElement('div')
-            marker.style.cssText =
-              'position:fixed;inset:0 auto auto 0;z-index:2147483647;width:48px;height:48px;background:#ff00ff'
-            await new Promise(requestAnimationFrame)
-            document.body.append(marker)
-            const at = Date.now()
-            await new Promise((resolve) => setTimeout(resolve, 320))
-            marker.remove()
-            return at
-          })
-        }),
-      )
-    }
     const old = a.state().matchId
     // Hold each outbound request until both people have actually pressed
     // Rematch. Otherwise the faster browser can replace the slower one's
@@ -285,14 +253,6 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
     }
   } finally {
     await cleanup(...pair, third)
-  }
-  if (dir) {
-    const tracks = await Promise.all(
-      pair.map(async (g) => ({ file: await g.page.video()!.path(), markerAt: g.markerAt })),
-    )
-    const manifest = join(dir, 'timestamps.json')
-    writeFileSync(manifest, JSON.stringify({ tracks, from, to }))
-    execFileSync('node', ['tools/duel.mjs', manifest])
   }
 })
 

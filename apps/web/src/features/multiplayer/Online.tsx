@@ -11,6 +11,7 @@ import { online, startOnline, leaveOnline, retryOnline } from './client'
 import { OnlineGame } from './OnlineGame'
 import { Popover } from '../practice/Picker'
 import { Editor } from './Editor'
+import { Kit } from '../lobby/Kit'
 import { Mascot } from '../../assets/mascots'
 
 function Avatar({ player }: { player: Player | null }) {
@@ -140,7 +141,9 @@ function Friends({ invite, player }: { invite: string; player: Player }) {
   const [editing, edit] = useState(false)
   return (
     <>
-      <Mascot className="friend-art" character="friends" />
+      <div className="friend-art" aria-hidden>
+        <Kit mode="friend" />
+      </div>
       <h1>{invite ? 'You’re invited!' : 'Play a Friend'}</h1>
       <button className="identity" onClick={() => edit(true)}>
         <Mascot character={player.avatar} />
