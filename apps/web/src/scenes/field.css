@@ -1,31 +1,56 @@
+.stadium {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(#123054 0%, #185784 27%, #42acb7 50%, #106456 70%);
+}
+.stadium::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, var(--field), transparent 15%),
+    linear-gradient(90deg, #0c2b50cd 3%, #0d3451d9 25%, transparent 47%) top / 100% 72% no-repeat;
+  mask-image: linear-gradient(black 43%, transparent 71%, black 85%);
+}
+.sky,
+.grandstand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.floodlights {
+  position: absolute;
+  overflow: visible;
+  width: min(9.6vw, 14svh);
+  top: 9%;
+}
+.floodlights.left {
+  left: 45%;
+}
+.floodlights.right {
+  right: 1.8%;
+  top: 6%;
+  transform: scaleX(-1);
+}
 .field-art {
   position: absolute;
   z-index: 0;
   inset: 0 var(--gutter) 0 auto;
-  width: min(52vw, 94svh, 942px);
+  width: min(53vw, 97svh, 945px);
   pointer-events: none;
   container-type: size;
 }
-.stadium {
-  aspect-ratio: 1200 / 820;
-  position: absolute;
-  left: 50%;
-  top: 48%;
-  transform: translate(-50%, -50%);
-  width: min(148cqw, 154cqh);
-  mask-image: linear-gradient(to right, transparent 14%, black 28% 91%, transparent);
-}
-.grandstand {
-  width: 100%;
-  height: 100%;
-  mask-image: linear-gradient(black 79%, transparent 97%);
-}
 .hero-bat {
   position: absolute;
-  height: min(75cqh, 70cqw);
-  left: 35%;
-  top: max(9%, 52% - 42cqw);
-  transform: rotate(27deg);
+  height: min(62cqh, 54cqw);
+  left: 48%;
+  top: max(7%, 88% - 83cqw);
+  transform: rotate(28deg);
   transform-origin: 50% 10%;
 }
 .anchor {
@@ -36,17 +61,17 @@
 }
 .ball-6 {
   --diameter: min(49cqw, 57cqh);
-  left: 38%;
+  left: 31%;
   top: calc(88% - var(--diameter) / 2);
 }
 .ball-3 {
-  --diameter: min(34cqw, 39cqh);
-  left: 67%;
-  top: calc(73% - var(--diameter) / 2);
+  --diameter: min(35.5cqw, 42cqh);
+  left: 66%;
+  top: calc(70.5% - var(--diameter) / 2);
 }
 .ball-1 {
   --diameter: min(29cqw, 34cqh);
-  left: 84%;
+  left: 83.5%;
   top: calc(85% - var(--diameter) / 2);
 }
 .ball-6 .hit {
@@ -97,15 +122,41 @@
 .hit:active {
   cursor: grabbing;
 }
-
-@media (max-width: 1080px) and (orientation: landscape) {
+@media (max-width: 1050px) and (orientation: landscape) {
   .field-art {
     width: 49vw;
   }
+  .floodlights.left {
+    left: 50%;
+  }
 }
 @media (orientation: portrait), (max-width: 780px) {
-  .hero-bat {
+  .hero-bat,
+  .pennant {
     display: none;
+  }
+  .grandstand {
+    top: 17%;
+    height: 83%;
+  }
+  .stadium {
+    grid-area: 1 / 1 / 3;
+  }
+  .stadium::after {
+    background: linear-gradient(transparent 76%, var(--field) 100%);
+    mask-image: none;
+  }
+  .floodlights {
+    top: 15%;
+    width: 13%;
+    max-width: 102px;
+  }
+  .floodlights.left {
+    left: 2%;
+  }
+  .floodlights.right {
+    right: 2%;
+    top: 15%;
   }
   .field-art {
     position: relative;
@@ -114,59 +165,80 @@
     place-self: stretch center;
     width: min(100%, 960px);
   }
-  .stadium {
-    width: min(127cqw, 175cqh);
-    height: min(105cqh, 86cqw);
-    top: 48%;
-    mask-image: linear-gradient(to right, transparent, black 14% 88%, transparent);
-  }
   .ball-6 {
-    --diameter: min(36cqw, 58cqh);
+    --diameter: min(38cqw, 78cqh);
     left: 50%;
-    top: 59%;
+    top: 52%;
   }
   .ball-3 {
-    --diameter: min(27cqw, 44cqh);
-    left: min(77%, 50% + 44cqh);
-    top: 58%;
+    --diameter: min(28cqw, 57cqh);
+    left: min(78%, 50% + 57cqh);
+    top: 52%;
   }
   .ball-1 {
-    --diameter: max(44px, min(23cqw, 38cqh));
-    left: max(23%, 50% - 42cqh);
-    top: 65%;
+    --diameter: max(44px, min(24cqw, 49cqh));
+    left: max(22%, 50% - 54cqh);
+    top: 59%;
   }
 }
-
+@media (max-width: 780px) and (max-height: 710px) {
+  .floodlights.left,
+  .floodlights.right {
+    top: 29%;
+    width: 11%;
+  }
+  .grandstand {
+    top: 21%;
+    height: 79%;
+  }
+}
 @media (min-width: 550px) and (max-height: 680px) and (orientation: landscape) {
-  .hero-bat {
+  .hero-bat,
+  .pennant {
     display: none;
+  }
+  .grandstand {
+    top: 30%;
+    height: 70%;
+  }
+  .stadium {
+    grid-area: 1 / 1 / 3 / 3;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  .stadium::after {
+    background: linear-gradient(transparent 74%, var(--field));
+  }
+  .floodlights.left,
+  .floodlights.right {
+    width: min(8vw, 11svh);
+    top: 30%;
+  }
+  .floodlights.left {
+    left: 0;
+  }
+  .floodlights.right {
+    right: 50%;
   }
   .field-art {
     position: relative;
     inset: auto;
-    grid-area: 2/1;
+    grid-area: 2 / 1;
     width: 100%;
     height: 100%;
   }
-  .stadium {
-    top: 48%;
-    width: min(124cqw, 175cqh);
-    height: min(105cqh, 84cqw);
-    mask-image: linear-gradient(to right, transparent, black 17% 84%, transparent);
-  }
   .ball-6 {
-    --diameter: min(37cqw, 61cqh);
+    --diameter: min(40cqw, 78cqh);
     left: 50%;
-    top: 59%;
-  }
-  .ball-1 {
-    --diameter: min(24cqw, 42cqh);
-    left: max(22%, 50% - 46cqh);
-    top: 62%;
+    top: 49%;
   }
   .ball-3 {
-    --diameter: min(28cqw, 46cqh);
-    left: min(79%, 50% + 48cqh);
-    top: 59%;
+    --diameter: min(29cqw, 55cqh);
+    left: min(79%, 50% + 58cqh);
+    top: 56%;
+  }
+  .ball-1 {
+    --diameter: min(25cqw, 48cqh);
+    left: max(21%, 50% - 54cqh);
+    top: 57%;
   }
 }

@@ -1,7 +1,7 @@
 import { useStore } from 'zustand'
 import { online } from '../features/multiplayer/client'
 import { Mascot } from '../assets/mascots'
-import { ChevronDown, CirclePlay, Github, Volume2, VolumeX } from 'lucide-react'
+import { ChevronDown, CircleHelp, Github, Menu, Play, Volume2, VolumeX } from 'lucide-react'
 import type { OpenPanel } from '../features/lobby/modes'
 
 export function Header({
@@ -21,10 +21,17 @@ export function Header({
           <img src="/ball.svg" alt="" />
           <span>One Wicket</span>
         </a>
-        <div className="account flex items-center">
-          <button className="learn" onClick={() => open('rules')}>
-            <CirclePlay size={20} /> How to play
+        <nav className="main-nav" aria-label="Main">
+          <a href="#play" aria-current="page">
+            <Play size={15} fill="currentColor" />
+            Play
+          </a>
+          <button onClick={() => open('rules')}>
+            <CircleHelp size={18} strokeWidth={2.3} />
+            How to play
           </button>
+        </nav>
+        <div className="account flex items-center">
           <a
             className="repo-link"
             href="https://github.com/abhix4/one-wicket"
@@ -52,6 +59,9 @@ export function Header({
             </span>
             <span className="guest-name">{guest?.name ?? 'Guest'}</span>
             <ChevronDown size={16} />
+          </button>
+          <button className="hamburger" aria-label="Open menu" onClick={() => open('menu')}>
+            <Menu />
           </button>
         </div>
       </div>

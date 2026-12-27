@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { useReducedMotion } from 'motion/react'
 import { designs } from './design'
 import { CricketBat } from '../components/CricketBat'
-import { Stadium } from '../components/Stadium'
 import { rest, step } from './motion'
 import type { StageBall } from './FieldCanvas'
 
@@ -218,7 +217,6 @@ export default function Hero({
 
   return (
     <div className="field-art" ref={field} data-renderer={ready ? 'webgl' : 'stills'}>
-      <Stadium />
       <CricketBat />
       {designs.map(({ value }, i) => (
         <div key={value} className={'anchor ball-' + value}>

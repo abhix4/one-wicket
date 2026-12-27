@@ -6,6 +6,7 @@ import './features/multiplayer/online.css'
 import { Picker } from './features/practice/Picker'
 import Practice from './features/practice/Practice'
 import type { Difficulty } from './features/practice/bot'
+import { Stadium } from './components/Stadium'
 import { MotionConfig } from 'motion/react'
 import { Header } from './components/Header'
 import Panel from './components/Panel'
@@ -76,6 +77,7 @@ export default function App() {
         <Header open={open} sound={sound.enabled} toggle={sound.toggle} />
         <main>
           <section className="stage" aria-label="Play hand cricket">
+            <Stadium />
             <Choices format={casual} setFormat={setCasual} open={open} preview={highlight} />
             <Hero paused={panel !== null} preview={preview} bounce={sound.bounce} />
           </section>
