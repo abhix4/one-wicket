@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { needed, remaining, type Innings, type Game, margin } from '@one-wicket/game-engine'
 import { ArrowRight, Home, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { Mascot } from '../../assets/mascots'
@@ -46,14 +46,14 @@ export function Score({ match: m }: { match: Match }) {
   const g = m.game,
     i = g.innings.at(-1)!,
     left = remaining(i)
-  const batter = i.batter === 0 ? 'You’re batting' : m.rival.name + ' bats'
+  const role = i.batter === 0 ? 'You’re batting' : 'You’re bowling'
   return (
     <div className="scoreboard">
       <div className="batting-info">
         <span className="kicker">{inningsTitle(g)}</span>
         <strong>
-          <img alt="" src={bat} />
-          {batter}
+          <img alt="" src={i.batter === 0 ? bat : '/pick-0.svg'} />
+          {role}
         </strong>
       </div>
       <div className="runs" role="status" aria-atomic="true">
@@ -69,26 +69,24 @@ export function Score({ match: m }: { match: Match }) {
       </div>
       <div className="over-info">
         <span className="kicker">
-          {left} {left === 1 ? 'ball' : 'balls'} left
+          {i.history.at(-1)?.wicket ? 'Wicket' : left === 1 ? 'Final ball' : left + ' balls left'}
         </span>
         <History innings={i} live={g.phase !== 'RESULT'} />
       </div>
     </div>
   )
 }
-export function situation(i: Innings, bot: string) {
+export function situation(i: Innings) {
   const need = needed(i)
   if (need === null)
     return i.batter === 0
-      ? 'Score your number. If they match it, you’re out.'
+      ? 'Score your pick. If they match it, you’re out.'
       : 'Match their number to take the wicket.'
   const left = remaining(i)
-  if (!need) return 'Target reached!'
-  if (!left || i.history.at(-1)?.wicket) return 'Innings complete'
+  if (!need) return i.batter === 0 ? 'You reached the target!' : 'They reached the target.'
+  if (!left || i.history.at(-1)?.wicket) return need === 1 ? 'Scores level!' : 'Target defended!'
   const from = left === 1 ? 'the final ball' : left + ' balls'
-  return i.batter === 0
-    ? need + ' needed from ' + from + '.'
-    : bot + ' needs ' + need + ' from ' + from + '.'
+  return (i.batter === 0 ? 'You need ' : 'They need ') + need + ' from ' + from + ' to win.'
 }
 const plural = (score: number) => (score === 1 ? '1 run' : score + ' runs')
 export function Interval({ match: m }: { match: Match }) {
@@ -142,6 +140,20 @@ function Confetti() {
     </div>
   )
 }
+function finishLine(i: Innings, won: boolean, chasing: boolean) {
+  if (chasing) {
+    const left = remaining(i)
+    return left
+      ? 'Chase complete with ' + left + (left === 1 ? ' ball' : ' balls') + ' left.'
+      : 'Chase complete on the last ball!'
+  }
+  if (i.history.at(-1)?.wicket) {
+    const when = i.history.length === 1 ? 'the first ball' : 'ball ' + i.history.length
+    return (won ? 'You took the wicket' : 'You were out') + ' on ' + when + '.'
+  }
+  return won ? 'You defended your score.' : 'You ran out of balls.'
+}
+
 export function Result({
   match: m,
   change,
@@ -157,9 +169,27 @@ export function Result({
   const online = m.mode !== 'PRACTICE'
   const reason = online ? m.state.forfeit : null
   const rounds = Math.max(0, Math.ceil(g.innings.length / 2) - 1)
+  const reduced = useReducedMotion()
+  const finish = g.innings.at(-1)
+  const chasing = finish?.batter === g.winner
+  // Reserve a narrow loss for sudden death, a last-ball chase or a margin of at most two runs.
+  const close =
+    !reason &&
+    finish &&
+    (rounds > 0 || (chasing ? remaining(finish) === 0 : finish.target! - finish.score <= 3))
   const scores = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
   useLayoutEffect(() => {
-    if (scores.current) scores.current.scrollTop = scores.current.scrollHeight
+    heading.current?.focus({ preventScroll: true })
+    const list = scores.current
+    if (!list || rounds < 2) return
+    const showFinish = () => {
+      list.scrollTop = list.scrollHeight
+    }
+    showFinish()
+    const resize = new ResizeObserver(showFinish)
+    resize.observe(list)
+    return () => resize.disconnect()
   }, [])
   const rivalLeft = online && (m.state.notice === 'left' || reason === 'left')
   const boundaries = g.innings
@@ -168,25 +198,29 @@ export function Result({
   return (
     <motion.div
       className="result-sheet center-scene"
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={reduced ? false : { opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
     >
-      {won && <Confetti />}
+      {won && !reduced && <Confetti />}
       <motion.div
         className="result-art"
-        initial={{ rotate: won ? -20 : 0, y: 5 }}
+        initial={reduced ? false : { rotate: won ? -20 : 0, y: 5 }}
         animate={{ rotate: 0, y: 0 }}
         transition={{ type: 'spring', stiffness: 155, damping: 10 }}
       >
         <Mascot character={won ? 'cup' : bot.character} mood="cheer" />
       </motion.div>
-      <h1>{won ? 'You won!' : 'So close!'}</h1>
-      <p>
+      <h1 ref={heading} tabIndex={-1} aria-describedby="match-outcome">
+        {won ? 'You won!' : close ? 'So close!' : 'You lost'}
+      </h1>
+      <p id="match-outcome" role="status" aria-atomic="true">
         {reason ? (
           (won ? 'You won' : bot.name + ' won') +
           ' by forfeit. ' +
           (reason === 'left'
-            ? 'Your opponent has left.'
+            ? won
+              ? 'Your opponent has left.'
+              : 'You left the match.'
             : reason === 'disconnect'
               ? 'Connection timed out.'
               : 'Three missed decisions.')
@@ -194,12 +228,20 @@ export function Result({
           <>
             {won ? 'You won' : bot.name + ' won'} by {margin(g)}
             {rounds > 0 ? ' in sudden death' : ''}.
+            {finish && <span className="finish-line">{finishLine(finish, won, chasing)}</span>}
           </>
         )}
       </p>
       {g.innings.length > 0 && (
-        <div className="scorecard">
-          <div ref={scores} className="all-innings" tabIndex={rounds ? 0 : undefined}>
+        <div className="scorecard" data-tiebreak={rounds > 0}>
+          {rounds > 1 && <div className="score-hint">↕ Scroll for all {rounds} tie-breaks</div>}
+          <div
+            ref={scores}
+            className="all-innings"
+            role="region"
+            aria-label="Innings scores"
+            tabIndex={rounds > 1 ? 0 : undefined}
+          >
             {g.innings.map((i, index) => (
               <div
                 className="line-score"

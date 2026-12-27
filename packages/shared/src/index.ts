@@ -78,6 +78,7 @@ const snapshot = z.strictObject({
   deadline: time.nullable(),
   startedAt: time,
   disconnects: z.tuple([time.nullable(), time.nullable()]),
+  pauseLeft: z.tuple([z.int().nonnegative(), z.int().nonnegative()]),
   remaining: time.nullable(),
   offer: seat.nullable(),
   notice: z.enum(['declined', 'timeout', 'left', 'expired', 'abandoned']).nullable(),

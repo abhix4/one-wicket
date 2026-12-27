@@ -63,9 +63,24 @@ dialog :focus-visible {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: repeating-linear-gradient(116deg, transparent 0 11vw, #0a534829 11vw 22vw);
+  background:
+    radial-gradient(ellipse at 50% 40%, #1a846863, transparent 72%),
+    repeating-linear-gradient(116deg, transparent 0 11vw, #0a534829 11vw 22vw);
+}
+.game:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.072;
+  pointer-events: none;
+  background-image: var(--paper);
+}
+.game {
+  --paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.66' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='white' filter='url(%23f)' d='M0 0H128V128H0z'/%3E%3C/svg%3E");
 }
 .topbar {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   background: var(--cream);
   color: var(--deep);
   box-shadow: 0 3px var(--deep);
@@ -82,6 +97,7 @@ dialog :focus-visible {
   width: min(92%, 1540px);
 }
 .brand {
+  min-height: 44px;
   gap: 7px;
   letter-spacing: -1px;
   font-size: 27px;
@@ -119,7 +135,7 @@ dialog :focus-visible {
 .main-nav > * {
   gap: 8px;
   border-radius: 30px;
-  height: 39px;
+  height: 44px;
   padding: 0 17px;
   white-space: nowrap;
 }
@@ -150,14 +166,15 @@ dialog :focus-visible {
 }
 .speaker,
 .hamburger {
-  width: 39px;
-  height: 39px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
 }
 .speaker {
   background: #f1efe4;
 }
 .guest {
+  min-height: 44px;
   font-size: 16px;
   font-weight: 650;
   gap: 9px;
@@ -352,6 +369,7 @@ main {
 .lobby-links button {
   white-space: nowrap;
   border-radius: 24px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -430,6 +448,8 @@ footer {
   align-items: center;
   color: var(--gold);
   margin-left: 30px;
+  min-height: 44px;
+  margin-block: -11px;
   font-size: 14px;
   font-weight: 540;
 }
@@ -495,8 +515,8 @@ footer {
 }
 .next,
 .close {
-  width: 33px;
-  height: 33px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -520,7 +540,9 @@ footer nav {
   gap: 28px;
 }
 footer button {
-  padding-block: 9px;
+  min-width: 44px;
+  min-height: 44px;
+  padding-block: 6px;
 }
 footer button:hover {
   color: white;
@@ -596,7 +618,6 @@ footer button:hover {
     display: flex;
   }
   .lobby-links button {
-    min-height: 40px;
     padding-inline: 1.6cqw;
     gap: 0.38em;
   }
@@ -607,8 +628,8 @@ footer button:hover {
     display: none;
   }
   .guest {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     margin: 0;
   }
@@ -657,11 +678,6 @@ footer button:hover {
   }
   .account {
     gap: 5px;
-  }
-  .speaker,
-  .hamburger {
-    width: 40px;
-    height: 40px;
   }
   .avatar {
     width: 36px;
@@ -850,7 +866,7 @@ footer button:hover {
     font-size: 10.5px;
   }
   footer nav {
-    gap: 8px;
+    gap: 3px;
   }
 }
 @media (max-width: 780px) and (max-height: 710px) {
@@ -961,7 +977,7 @@ footer {
     grid-template-rows: auto 1fr auto;
     padding-inline: var(--gutter);
     column-gap: 3vw;
-    min-height: 190px;
+    min-height: 180px;
   }
   .choices {
     display: contents;
@@ -1028,7 +1044,6 @@ footer {
     font-size: min(4.25cqw, 16px);
   }
   .lobby-links button {
-    min-height: 32px;
     padding: 3px;
   }
   .ranked img {
@@ -1053,7 +1068,7 @@ footer {
     gap: 6px;
   }
   .view-all {
-    margin: 0;
+    margin-inline: 0;
   }
   .rank-links {
     flex-direction: row;
@@ -1094,9 +1109,6 @@ footer {
   .match-copy > span {
     font-size: 4.1cqw;
   }
-  .lobby-links button {
-    min-height: 30px;
-  }
 }
 
 @media (min-width: 550px) and (max-height: 680px) and (orientation: landscape) {
@@ -1114,5 +1126,38 @@ footer {
     .rail .rank-item {
       flex-basis: 25%;
     }
+  }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .match-list {
+    padding-block: 4px 0;
+    gap: 8px;
+  }
+  .match {
+    min-height: max(44px, 14vh);
+  }
+  .lobby-links button {
+    padding-block: 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  .match-list {
+    padding-block: 6px 0;
+    gap: 3px;
+  }
+  .lobby-links {
+    margin-top: 0;
+  }
+  .match {
+    min-height: 44px;
+    box-shadow: 0 2px var(--deep);
+    outline-width: 1.5px;
+  }
+  .standings {
+    min-height: 38px;
+    padding-block: 3px;
+  }
+  .ranked span {
+    font-size: 0.7em;
   }
 }

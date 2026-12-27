@@ -1,8 +1,25 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 const key = 'one-wicket-sound'
 let context: AudioContext | undefined
 let output: GainNode | undefined
 let last = -Infinity
+const playing = new Set<AudioScheduledSourceNode>()
+
+function track(source: AudioScheduledSourceNode, ...chain: AudioNode[]) {
+  // Keep the offline renderer isolated from interaction and visibility events.
+  if (source.context !== context) return
+  playing.add(source)
+  source.onended = () => {
+    playing.delete(source)
+    source.disconnect()
+    for (const node of chain) node.disconnect()
+  }
+}
+
+export function stopEffects() {
+  for (const source of playing) source.stop()
+  playing.clear()
+}
 
 // Short, non-musical transients. The audio context is only created after a user gesture.
 function play(bounce = false) {
@@ -28,6 +45,7 @@ function play(bounce = false) {
       gain.gain.exponentialRampToValueAtTime(volume * level, at + 0.003)
       gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.108)
       oscillator.connect(gain).connect(output!)
+      track(oscillator, gain)
       oscillator.start(at)
       oscillator.stop(at + 0.12)
     }
@@ -50,10 +68,23 @@ export function useSound() {
       return true
     }
   })
+  useEffect(() => {
+    const quiet = () => {
+      if (document.hidden) stopEffects()
+    }
+    document.addEventListener('visibilitychange', quiet)
+    return () => {
+      document.removeEventListener('visibilitychange', quiet)
+      stopEffects()
+    }
+  }, [])
   function toggle() {
     set(!enabled)
     if (!enabled) play()
-    else if (output) output.gain.value = 0
+    else {
+      stopEffects()
+      if (output) output.gain.value = 0
+    }
     try {
       localStorage.setItem(key, enabled ? 'off' : 'on')
     } catch {
@@ -76,19 +107,32 @@ export function useSound() {
 }
 
 export type Cue =
-  'hover' | 'choose' | 'bounce' | 'toss' | 'hit' | 'out' | 'four' | 'six' | 'break' | 'won' | 'lost'
+  | 'final'
+  | 'hover'
+  | 'choose'
+  | 'bounce'
+  | 'toss'
+  | 'hit'
+  | 'out'
+  | 'four'
+  | 'six'
+  | 'break'
+  | 'won'
+  | 'lost'
 let previousHover = 0
 // Short impacts from resonances, a filtered friction bed and layered, pitched
 // crowd noise. No samples, audio downloads or background transport.
 function effect(cue: Cue) {
   if (!context || !output) return
-  const audio = context,
-    bus = output,
-    t = audio.currentTime
   if (cue === 'hover') {
-    if (t - previousHover < 0.095) return
-    previousHover = t
+    if (context.currentTime - previousHover < 0.095) return
+    previousHover = context.currentTime
   }
+  playCue(context, output, cue)
+}
+
+// The local explainer renders the same effects with an OfflineAudioContext.
+export function playCue(audio: BaseAudioContext, bus: GainNode, cue: Cue, t = audio.currentTime) {
   function knock(start: number, freq: number, end: number, length: number, volume: number) {
     const osc = audio.createOscillator(),
       amp = audio.createGain()
@@ -96,6 +140,7 @@ function effect(cue: Cue) {
     osc.frequency.setValueAtTime(freq, t + start)
     osc.frequency.exponentialRampToValueAtTime(end, t + start + length)
     envelope(osc, amp, start, length, volume, 0.003)
+    track(osc, amp)
     osc.start(t + start)
     osc.stop(t + start + length)
   }
@@ -124,7 +169,9 @@ function effect(cue: Cue) {
     filter.frequency.linearRampToValueAtTime(freq * 0.63, t + start + length)
     src.buffer = buffer
     src.connect(filter)
-    envelope(filter, audio.createGain(), start, length, volume, attack)
+    const amplitude = audio.createGain()
+    envelope(filter, amplitude, start, length, volume, attack)
+    track(src, filter, amplitude)
     src.start(t + start)
   }
   function crowd() {
@@ -133,6 +180,11 @@ function effect(cue: Cue) {
     for (let i = 0; i < 12; i++) knock(0.1 + i * 0.013, 480 + i * 23, 1050 + i * 21, 0.46, 0.004)
   }
   switch (cue) {
+    case 'final':
+      noise(0, 650, 0.65, 0.073, 0.21)
+      knock(0.04, 130, 61, 0.18, 0.09)
+      knock(0.23, 108, 50, 0.19, 0.067)
+      break
     case 'hover':
       knock(0, 350, 205, 0.051, 0.026)
       break

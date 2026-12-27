@@ -13,7 +13,7 @@ import {
   type Snapshot,
   type Player,
 } from '@one-wicket/shared'
-import { roomFor, type Bindings } from '../src/common'
+import { directory, roomFor, type Bindings } from '../src/common'
 import type { Room } from '../src/state'
 declare global {
   namespace Cloudflare {
@@ -120,10 +120,15 @@ it('protects locked picks across hibernation, reconnect and duplicate actions', 
   a.send('CHOOSE_ODD_EVEN', opening, { call: 'Even' })
   const g = await a.state('TURN_STARTED')
   const action = a.send('SELECT_NUMBER', g, { number: 6, deliveryId: g.deliveryId })
-  expect((await a.state('SELECTION_LOCKED')).game.picks).toEqual([6, null])
+  const lock = await a.state('SELECTION_LOCKED')
+  expect(lock.game.picks).toEqual([6, null])
   expect((await b.state('OPPONENT_READY')).game.picks).toEqual([null, null])
   a.ws.send(JSON.stringify(action))
-  await a.receive('ERROR')
+  expect(await a.receive('STATE_SYNC')).toMatchObject({ ack: action.actionId, state: lock })
+  a.ws.send(JSON.stringify({ ...action, number: 1 }))
+  expect(await a.receive('ERROR')).toMatchObject({ error: 'STALE' })
+  b.ws.send(JSON.stringify(action))
+  expect(await b.receive('ERROR')).toMatchObject({ error: 'STALE' })
   await evictDurableObject(roomFor(env, code))
   b.send('REQUEST_STATE_SYNC')
   expect((await b.state('STATE_SYNC')).game.picks).toEqual([null, null])
@@ -132,7 +137,13 @@ it('protects locked picks across hibernation, reconnect and duplicate actions', 
   const back = await visitor.connect(code)
   expect((await back.state('OPPONENT_RECONNECTED')).game.picks).toEqual([null, null])
   back.send('SELECT_NUMBER', g, { number: 2, deliveryId: g.deliveryId })
-  await back.state('SELECTION_LOCKED')
+  const finalLock = await back.state('SELECTION_LOCKED')
+  expect(finalLock.game.picks).toEqual([null, 2])
+  expect(finalLock.locked).toEqual([true, true])
+  a.send('REQUEST_STATE_SYNC')
+  back.send('REQUEST_STATE_SYNC')
+  expect((await a.state('STATE_SYNC')).game.picks).toEqual([6, null])
+  expect((await back.state('STATE_SYNC')).game.picks).toEqual([null, 2])
   await due(code)
   expect((await a.state('REVEAL_MOVES')).game.picks).toEqual([6, 2])
 })
@@ -254,7 +265,11 @@ it('prevents duplicate queue entries, self matching and cancelled or disconnecte
   duplicate.send('JOIN_QUEUE')
   await duplicate.receive('QUEUE_JOINED')
   duplicate.ws.close()
-  await new Promise((resolve) => setTimeout(resolve, 40))
+  await expect
+    .poll(() =>
+      runInDurableObject(directory(env), (_i, ctx) => ctx.getWebSockets(first.player.id).length),
+    )
+    .toBe(1)
   const b = await other.connect('queue')
   b.send('JOIN_QUEUE')
   await b.receive('QUEUE_JOINED')
@@ -348,7 +363,14 @@ it('cleans up an abandoned room without a winner', async () => {
   a.ws.close()
   await b.state('OPPONENT_DISCONNECTED')
   b.ws.close()
-  await new Promise((resolve) => setTimeout(resolve, 40))
+  await expect
+    .poll(() =>
+      runInDurableObject(
+        roomFor(env, code),
+        (_i, ctx) => ctx.storage.kv.get<Room>('match')?.sessions,
+      ),
+    )
+    .toEqual([null, null])
   await due(code, (r) => {
     r.disconnects[0] = 1
   })
@@ -423,4 +445,104 @@ it('synchronizes wickets, a tied chase, sudden death, victory and a new match ID
   expect(await roomFor(env, code).holds(opening.players[0].id)).toBe(true)
   a.ws.send(JSON.stringify(stale))
   await a.receive('ERROR')
+})
+
+it('ignores a delayed queue cancel and releases both seats on a cancelled handoff', async () => {
+  const [one, two, three] = await Promise.all([guest(), guest(), guest()])
+  const a = await one.connect('queue')
+  a.send('JOIN_QUEUE')
+  await a.receive('QUEUE_JOINED')
+  const cancel = a.send('LEAVE_QUEUE')
+  await a.receive('QUEUE_LEFT')
+  a.send('JOIN_QUEUE')
+  const ticket = await a.receive('QUEUE_JOINED')
+  a.ws.send(JSON.stringify(cancel))
+  expect(await a.receive('QUEUE_JOINED')).toEqual(ticket)
+  const b = await two.connect('queue')
+  b.send('JOIN_QUEUE')
+  const assignment = await a.receive('MATCH_FOUND')
+  if (!('code' in assignment)) throw Error('Missing assignment')
+  expect(await b.receive('MATCH_FOUND')).toEqual(assignment)
+  const joined = await one.connect(assignment.code)
+  joined.send('PLAYER_READY', await joined.state('PLAYER_JOINED'))
+  await joined.state('PLAYER_READY')
+  b.send('LEAVE_QUEUE')
+  await b.receive('QUEUE_LEFT')
+  expect(await joined.state('MATCH_ENDED')).toMatchObject({ status: 'CLOSED', notice: 'left' })
+  const retry = await one.connect('queue')
+  retry.send('JOIN_QUEUE')
+  await retry.receive('QUEUE_JOINED')
+  const c = await three.connect('queue')
+  c.send('JOIN_QUEUE')
+  const newAssignment = await retry.receive('MATCH_FOUND')
+  expect(newAssignment).not.toEqual(assignment)
+  expect(await c.receive('MATCH_FOUND')).toEqual(newAssignment)
+  expect(await two.post('rooms')).toHaveProperty('code')
+})
+
+it('releases and re-pairs the ready guest when a matched player disappears before connecting', async () => {
+  const [one, two, three] = await Promise.all([guest(), guest(), guest()])
+  const a = await one.connect('queue'),
+    b = await two.connect('queue')
+  a.send('JOIN_QUEUE')
+  await a.receive('QUEUE_JOINED')
+  b.send('JOIN_QUEUE')
+  const first = await a.receive('MATCH_FOUND')
+  if (!('code' in first)) throw Error('Missing assignment')
+  b.ws.close()
+  const waiting = await one.connect(first.code)
+  waiting.send('PLAYER_READY', await waiting.state('PLAYER_JOINED'))
+  await waiting.state('PLAYER_READY')
+  expect(await (await api('guest', two.cookie)).json()).toMatchObject({ active: first.code })
+  await due(first.code)
+  expect(await waiting.state('MATCH_ENDED')).toMatchObject({ status: 'CLOSED', notice: 'left' })
+  const c = await three.connect('queue')
+  c.send('JOIN_QUEUE')
+  await c.receive('QUEUE_JOINED')
+  const again = await one.connect('queue')
+  again.send('JOIN_QUEUE')
+  const second = await again.receive('MATCH_FOUND')
+  expect(await c.receive('MATCH_FOUND')).toEqual(second)
+  expect(second).not.toEqual(first)
+  expect(await (await api('guest', two.cookie)).json()).toMatchObject({ active: null })
+})
+
+it('starts simultaneous rematches once, rejects late accepts and ignores an old match packet', async () => {
+  const { a, b, code, opening } = await pair()
+  await due(code, (r) => {
+    r.missed[0] = 2
+    r.deadline = 1
+  })
+  const end = await a.state('MATCH_ENDED')
+  a.send('REQUEST_REMATCH', end)
+  await b.state('REMATCH_REQUESTED')
+  await due(code)
+  await b.state('REMATCH_DECLINED')
+  b.send('ACCEPT_REMATCH', end)
+  expect(await b.receive('ERROR')).toMatchObject({ error: 'STALE' })
+  a.send('REQUEST_REMATCH', end)
+  b.send('REQUEST_REMATCH', end)
+  const [x, y] = await Promise.all([a.state('REMATCH_ACCEPTED'), b.state('REMATCH_ACCEPTED')])
+  expect(x.matchId).toEqual(y.matchId)
+  expect(x.matchId).not.toEqual(opening.matchId)
+  expect(x.version).toEqual(y.version)
+  expect(x.game).toEqual({ phase: 'CALL', turn: 0, picks: [null, null], innings: [] })
+  expect(x.pauseLeft).toEqual([40000, 40000])
+  b.send('REQUEST_REMATCH', end)
+  expect(await b.receive('ERROR')).toMatchObject({ error: 'STALE' })
+  b.send('REQUEST_STATE_SYNC')
+  expect(await b.state('STATE_SYNC')).toEqual(y)
+})
+
+it('cancels on two explicit departures and ignores late leave requests', async () => {
+  const { host, visitor, code, opening } = await pair()
+  const path = 'rooms/' + code + '/leave?matchId=' + opening.matchId
+  await Promise.all([host.post(path), visitor.post(path)])
+  await host.post(path)
+  const room = roomFor(env, code)
+  expect(await room.holds(host.player.id)).toBe(false)
+  expect(await room.holds(visitor.player.id)).toBe(false)
+  const state = await runInDurableObject(room, (_i, ctx) => ctx.storage.kv.get<Room>('match'))
+  expect(state?.status).toBe('CLOSED')
+  expect(state?.game.winner).toBeUndefined()
 })

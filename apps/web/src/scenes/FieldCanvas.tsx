@@ -35,7 +35,7 @@ function Scene({ balls, draw, onReady, onLost }: Props) {
       group.position.set(
         left - size.width / 2 + m.roll * radius * 0.26,
         size.height / 2 - top + m.lift * radius * 2,
-        // The gold ball sits behind the other two, matching the CSS fallback.
+        // The middle ball sits behind the other two, matching the CSS fallback.
         designDepth[i],
       )
       group.rotation.set(m.x, m.y, m.roll)

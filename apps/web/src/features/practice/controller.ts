@@ -28,6 +28,7 @@ export type Match = Base &
         auto: string
         seconds: number
         frozen: boolean
+        sending?: boolean
         action: (type: 'REQUEST_REMATCH' | 'ACCEPT_REMATCH' | 'DECLINE_REMATCH') => void
       }
   )

@@ -11,7 +11,13 @@ import {
   type SeatResult,
 } from './common'
 type Guest = { player: Player; expires: number }
-type Entry = { player: Player; joined: number | null; created: number; assigned?: string }
+type Entry = {
+  player: Player
+  joined: number | null
+  created: number
+  assigned?: string
+  recent?: string[]
+}
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const names = [
   'SilentSix',
@@ -121,18 +127,26 @@ export class Matchmaker extends DurableObject<Bindings> {
   }
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const e = decode(raw)
-    if (!e) return reject(ws)
+    if (!e || (e.type !== 'JOIN_QUEUE' && e.type !== 'LEAVE_QUEUE')) return reject(ws)
     return this.ctx.blockConcurrencyWhile(async () => {
       const me = entry(ws)
+      // A delayed duplicate cancel must not remove a later ticket. Report the
+      // current assignment on a retry without mutating the queue again.
+      if (me.recent?.includes(e.actionId)) {
+        if (me.assigned) return send(ws, { type: 'MATCH_FOUND', code: me.assigned })
+        if (me.joined !== null) return send(ws, { type: 'QUEUE_JOINED', since: me.joined })
+        return send(ws, { type: 'QUEUE_LEFT' })
+      }
+      me.recent = [...(me.recent ?? []).slice(-15), e.actionId]
       if (e.type === 'LEAVE_QUEUE') {
+        if (me.assigned) await roomFor(this.env, me.assigned).leave(me.player.id)
+        delete me.assigned
         me.joined = null
         ws.serializeAttachment(me)
         this.schedule()
-        if (me.assigned) await roomFor(this.env, me.assigned).leave(me.player.id)
         send(ws, { type: 'QUEUE_LEFT' })
         return
       }
-      if (e.type !== 'JOIN_QUEUE') return reject(ws)
       const queue = this.waiting()
       if (
         me.assigned ||
@@ -147,11 +161,19 @@ export class Matchmaker extends DurableObject<Bindings> {
       send(ws, { type: 'QUEUE_JOINED', since: me.joined })
       const first = queue.find((s) => s.readyState === WebSocket.OPEN)
       if (!first) return
-      const result = await this.create(entry(first).player, me.player)
+      const peer = entry(first)
+      const result = await this.create(peer.player, me.player)
       if ('error' in result) {
         me.joined = null
         ws.serializeAttachment(me)
         return reject(ws, result.error)
+      }
+      // Creating a room crosses an object boundary. If a socket disappeared
+      // during that await, retain the surviving player's original queue time.
+      if (first.readyState !== WebSocket.OPEN || ws.readyState !== WebSocket.OPEN) {
+        const absent = first.readyState !== WebSocket.OPEN ? peer : me
+        await roomFor(this.env, result.code).leave(absent.player.id)
+        return
       }
       this.schedule()
       for (const socket of [first, ws]) {

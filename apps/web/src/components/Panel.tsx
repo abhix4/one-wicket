@@ -1,12 +1,15 @@
-import { Editor } from '../features/multiplayer/Editor'
 import { ArrowRight, Check, Copy, X } from 'lucide-react'
 import { motion } from 'motion/react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react'
 import { RankItems } from '../features/lobby/Rankings'
 import trophy from '../assets/trophy.svg'
-import { Rules } from './Rules'
+import type { Sound } from '../lib/sound'
 import { type OpenPanel, type Panel as PanelId } from '../features/lobby/modes'
 
+const Editor = lazy(async () => ({
+  default: (await import('../features/multiplayer/Editor')).Editor,
+}))
+const Rules = lazy(() => import('./Rules'))
 const information = {
   About:
     'One Wicket is a new take on hand cricket, the schoolyard game of predicting what your friend will pick. Practice against a bot on this device. Play online as a guest or invite a friend. Rankings show sample data.',
@@ -99,13 +102,14 @@ function Details({
     return (
       <>
         <h2 id="panel-title">Guest profile</h2>
-        <Editor close={close} />
+        <Suspense fallback={<p>Opening guest profile…</p>}>
+          <Editor close={close} />
+        </Suspense>
         <button className="menu-link" onClick={() => open('rules')}>
           How to play <ArrowRight size={18} />
         </button>
       </>
     )
-  if (panel === 'rules') return <Rules close={close} />
   if (panel === 'Feedback') return <Feedback />
   if (panel === 'About' || panel === 'Terms' || panel === 'Privacy')
     return (
@@ -127,6 +131,7 @@ function Details({
   )
 }
 export default function Panel({
+  sound,
   panel,
   open,
   close,
@@ -134,6 +139,7 @@ export default function Panel({
   panel: Exclude<PanelId, 'practice'>
   open: OpenPanel
   close: () => void
+  sound: Sound
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -150,6 +156,7 @@ export default function Panel({
   }, [panel])
   return (
     <dialog
+      className={panel === 'rules' ? 'how-to' : undefined}
       ref={dialog}
       onClick={(e) => {
         if (e.target === dialog.current) close()
@@ -167,7 +174,13 @@ export default function Panel({
         <button className="close" onClick={close} aria-label="Close">
           <X size={20} />
         </button>
-        <Details panel={panel} open={open} close={close} />
+        {panel === 'rules' ? (
+          <Suspense fallback={<h2 id="panel-title">How to play</h2>}>
+            <Rules close={close} sound={sound} practice={() => open('practice')} />
+          </Suspense>
+        ) : (
+          <Details panel={panel} open={open} close={close} />
+        )}
       </motion.div>
     </dialog>
   )

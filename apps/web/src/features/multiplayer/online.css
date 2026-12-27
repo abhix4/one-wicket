@@ -2,8 +2,8 @@
   display: flex;
 }
 .online .exit {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   justify-content: center;
   padding: 0;
 }
@@ -282,6 +282,7 @@ button.identity:hover,
   filter: brightness(1.08);
 }
 .sub-action {
+  min-height: 44px;
   padding: 8px 15px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -442,7 +443,7 @@ button.identity:hover,
   }
   .portraits button {
     width: min(21%, 11svh);
-    min-width: 42px;
+    min-width: 44px;
   }
   .guest-edit .action {
     margin-top: 12px;
@@ -548,14 +549,22 @@ button.identity:hover,
   margin: 0 auto 16px;
 }
 .reconnect button {
+  min-height: 44px;
   padding: 12px 15px 0;
   text-decoration: underline;
 }
 .answer button {
   margin: 0;
+  min-width: 44px;
+  min-height: 44px;
+}
+.pairing button.identity,
+.join-code button,
+.join-code input {
+  min-height: 44px;
 }
 .game[data-mode]:not([data-mode='PRACTICE'])
-  :is(.side-label, .batting-info strong, .line-score strong, .bot-info strong) {
+  :is(.side-label, .batting-info strong, .bot-info strong) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -563,12 +572,6 @@ button.identity:hover,
 }
 .game[data-mode]:not([data-mode='PRACTICE']) .side-label {
   max-width: 26vw;
-}
-.game[data-mode]:not([data-mode='PRACTICE']) .line-score strong {
-  max-width: 26%;
-  flex-shrink: 1;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .game[data-mode]:not([data-mode='PRACTICE']) .batting-info strong {
   display: block;

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, useRef } from 'react'
 import { other, type Game, type Ball } from '@one-wicket/game-engine'
-import type { Snapshot } from '@one-wicket/shared'
-import type { Sound } from '../../lib/sound'
+import { timing, type Snapshot } from '@one-wicket/shared'
+import { useStore } from 'zustand'
+import { stopEffects, type Sound } from '../../lib/sound'
 import { MatchSurface } from '../practice/Practice'
 import { useCues } from '../practice/useMatch'
 import type { Match } from '../practice/controller'
-import { send, leaveOnline } from './client'
+import { send, leaveOnline, online } from './client'
 
 // The pitch always places the local player on the left. Only swap the view.
 function perspective(r: Snapshot): Game {
@@ -43,28 +44,39 @@ export function OnlineGame({
   lost: boolean
 }) {
   const [dialog, show] = useState<'exit' | 'change' | null>(null)
+  const selection = useStore(online, (state) => state.selection)
+  const disconnected = useStore(online, (state) => state.lostAt)
+  const offset = useStore(online, (state) => state.offset)
   const s = r.seat,
     o = other(s),
     opponent = r.players[o]!
+  const graceEnd =
+    r.disconnects[s] ??
+    (disconnected ?? Date.now()) + offset + Math.min(timing.grace, r.pauseLeft[s])
+  const grace = Math.max(0, Math.ceil((graceEnd - now) / 1000))
   const lockedFirst = useRef('')
   if (r.game.phase === 'PICK' && r.locked[s]) lockedFirst.current = r.deliveryId
   const key = [r.matchId, r.game.phase, r.game.turn, r.game.picks[s], r.locked[o]].join('/')
-  const game = useMemo(() => perspective(r), [key])
+  const game = useMemo(() => {
+    const view = perspective(r)
+    if (selection && view.phase === 'PICK') view.picks = [selection.number, null]
+    return view
+  }, [key, selection])
   const seconds = Math.max(
     0,
     Math.ceil((r.deadline === null ? (r.remaining ?? 0) : r.deadline - now) / 1000),
   )
   const frozen = lost || r.remaining !== null
-  const picking = game.phase === 'PICK' && !frozen && !dialog
-  const chosen = useRef('')
+  useEffect(() => {
+    if (frozen) stopEffects()
+  }, [frozen])
+  const picking = game.phase === 'PICK' && !selection && !frozen && !dialog
   function pick(number: Ball) {
-    if (!picking || chosen.current === r.deliveryId) return
-    chosen.current = r.deliveryId
+    if (!picking) return
     send({ type: 'SELECT_NUMBER', matchId: r.matchId, deliveryId: r.deliveryId, number })
   }
   useEffect(() => {
     if (!picking) return
-    chosen.current = ''
     function onKey(e: KeyboardEvent) {
       if (/^[1-6]$/.test(e.key) && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey)
         pick(Number(e.key) as Ball)
@@ -79,12 +91,27 @@ export function OnlineGame({
     (game.phase === 'CALL' && s === 0) ||
     (game.phase === 'ROLE' && game.toss?.winner === 0)
   useEffect(() => {
-    if (canAct && !frozen && seconds <= 3 && seconds > 0 && lastCue.current !== cueId) {
+    if (
+      canAct &&
+      !frozen &&
+      !document.hidden &&
+      seconds <= 3 &&
+      seconds > 0 &&
+      lastCue.current !== cueId
+    ) {
       sound.fx('hover')
       lastCue.current = cueId
     }
   }, [cueId, canAct, frozen, sound, seconds])
-  useCues(game, sound.fx)
+  useCues(game, (cue) => {
+    // A resumed snapshot may already be well past the impact.
+    if (
+      !document.hidden &&
+      !frozen &&
+      (game.phase === 'LOCKED' || Date.now() + offset - r.startedAt < 360)
+    )
+      sound.fx(cue)
+  })
   const auto =
     r.automatic[s] && r.automatic[o]
       ? 'Both picks were automatic.'
@@ -99,6 +126,7 @@ export function OnlineGame({
     game,
     seconds,
     frozen,
+    sending: !!selection,
     auto,
     count: seconds,
     rival: { name: opponent.name, character: opponent.avatar },
@@ -129,10 +157,17 @@ export function OnlineGame({
       {frozen && (
         <div className="reconnect" role="status">
           <div>
-            <img src="/pick-0.webp" alt="" />
+            <img src="/pick-0.svg" alt="" />
             <strong>
               {lost ? 'Connection lost. Trying to reconnect…' : 'Your opponent has disconnected.'}
             </strong>
+            {lost && (
+              <p>
+                {grace > 0
+                  ? 'Reconnect within ' + grace + 's to keep your seat.'
+                  : 'Checking the match result…'}
+              </p>
+            )}
             {r.disconnects[o] && (
               <p>
                 Waiting for {opponent.name} ·{' '}

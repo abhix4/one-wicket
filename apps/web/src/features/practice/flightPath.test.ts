@@ -63,3 +63,23 @@ it('keeps the revealed balls stationary when motion is reduced', () => {
     trail: false,
   })
 })
+
+it('dips, bounces and lands without distorting the final digits', () => {
+  const game = delivery([4, 2])
+  const locked: Game = { ...game, phase: 'LOCKED' }
+  const at = (t: number) => poseAt(locked, 0, layout, t, 0, false)
+  expect(at(26).lift).toBeLessThan(0)
+  expect(at(190).lift).toBeGreaterThan(0)
+  expect(at(355).squash).toBeGreaterThan(0)
+  expect(at(480)).toMatchObject({ lift: 0, squash: 0, hidden: true })
+  const reveal: Game = { ...game, phase: 'REVEAL' }
+  for (const seat of [0, 1] as const) {
+    expect(poseAt(reveal, seat, layout, 310, 0, false)).toMatchObject({
+      lift: 0,
+      squash: 0,
+      flip: expect.any(Number),
+      hidden: false,
+    })
+    expect(Math.abs(poseAt(reveal, seat, layout, 310, 0, false).flip)).toBe(0)
+  }
+})

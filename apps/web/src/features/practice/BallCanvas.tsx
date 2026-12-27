@@ -19,7 +19,14 @@ interface Props {
 }
 function Models({ driver, player, opponent, ready, lost }: Props) {
   const groups = useRef<Group[]>([])
-  const { gl, invalidate } = useThree()
+  const { gl, invalidate, size, setDpr } = useThree()
+  useEffect(() => {
+    // The moving layer covers a screen but paints only two balls. Bound
+    // bandwidth on large and high-density displays, including rotation.
+    const cap = Math.sqrt(1_300_000 / Math.max(1, size.width * size.height))
+    setDpr(Math.min(devicePixelRatio, 1.65, Math.max(0.85, cap)))
+    invalidate()
+  }, [size.width, size.height, setDpr, invalidate])
   const designs = useMemo(
     () => [playingDesign(player), playingDesign(opponent)],
     [player, opponent],
@@ -40,7 +47,8 @@ function Models({ driver, player, opponent, ready, lost }: Props) {
       group.visible = !!p?.visible
       if (!group.visible) return
       group.position.set(p.x - size.width / 2, size.height / 2 - p.y + p.lift, j * 250)
-      group.scale.setScalar(p.size / 2)
+      const radius = p.size / 2
+      group.scale.set(radius * (1 + p.squash), radius * (1 - p.squash), radius)
       group.rotation.set(0, p.flip, -p.spin, 'ZXY')
     })
   })

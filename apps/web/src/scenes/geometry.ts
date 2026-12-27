@@ -1,17 +1,18 @@
 import { BufferGeometry, Float32BufferAttribute, SphereGeometry } from 'three'
+import { stitchCount } from './design'
+export { stitchCount } from './design'
 
 export function ballGeometry() {
-  return new SphereGeometry(1, 112, 72)
+  return new SphereGeometry(1, 72, 48)
 }
 
 // Two rows of chunky round-ended dashes. One indexed mesh for both rows.
-export const stitchCount = 29
 export function threadGeometry() {
   const positions: number[] = []
   const indices: number[] = []
-  const sides = 8
-  const radius = 0.026
-  const halfLength = 0.046
+  const sides = 6
+  const radius = 0.028
+  const halfLength = 0.065
   for (const half of [-1, 1]) {
     for (let i = 0; i < stitchCount; i++) {
       const start = positions.length / 3
@@ -22,7 +23,7 @@ export function threadGeometry() {
         const a = longitude + cap * halfLength + Math.sin(angle) * radius
         for (let k = 0; k < sides; k++) {
           const t = (k * 2 * Math.PI) / sides
-          const v = half * 0.083 + Math.cos(t) * radius * Math.cos(angle)
+          const v = half * 0.092 + Math.cos(t) * radius * Math.cos(angle)
           const r = 1.004 + Math.sin(t) * radius * Math.cos(angle)
           positions.push(
             Math.sin(a) * Math.cos(v) * r,

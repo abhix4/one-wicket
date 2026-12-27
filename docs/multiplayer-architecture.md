@@ -46,7 +46,7 @@ stateDiagram-v2
   Closed --> [*]
 ```
 
-The [GameRoom](../apps/worker/src/GameRoom.ts) checks the current socket key and the requested match and delivery IDs before applying a move. It uses the [existing reducer](../packages/game-engine/src/index.ts) for every scoring decision. Repeated actions are bounded by a 128-entry recent ID list and the reducer's phase, turn and pick invariants. Rematches keep the room, seats and increasing version but replace all round data and the match ID.
+The [GameRoom](../apps/worker/src/GameRoom.ts) verifies the current socket key. Its [command handler](../apps/worker/src/commands.ts) checks the match and delivery IDs, seat, phase and deadline before applying a move. It uses the [game engine](../packages/game-engine/src/index.ts) for every scoring decision. The room records the last 128 accepted commands with the originating seat. Identical retries receive a fresh participant view without changing the score or version. Rematches keep the room, seats and increasing version but replace all round data and the match ID.
 
 The [state projection](../apps/worker/src/state.ts) constructs an allow-listed view for each seat. Until reveal, the opponent's pick is null in every response, including reconnects. The game keeps public delivery history in canonical seat order. Clients discard duplicate versions and estimate server time from a sync round trip. Reveal and result have a small presentation buffer. A late client catches up to the current phase. The server never waits for an animation acknowledgement.
 
@@ -56,8 +56,18 @@ The [state projection](../apps/worker/src/state.ts) constructs an allow-listed v
 - Each room schedules its nearest deadline. Alarms and incoming actions check persisted timestamps. A duplicate alarm sees the next timestamp and cannot score a ball twice. Queue cleanup uses an ordered guest expiration index and short-lived rate buckets. No interval runs inside either object.
 - A number is due in 12 seconds. Toss and role choices allow 10 seconds. Missing a number produces a uniform random pick. Missing the call produces random parity. Missing a role defaults to batting. A manual decision resets that player's consecutive misses. Three misses forfeit the match. If both forfeit together the room closes without a winner.
 - Loss of a socket during play pauses the clock, including any locked choices. Each interruption allows up to 20 seconds, capped at 40 total per player per match. Reconnecting with the same cookie restores the seat and resumes the remaining duration. A connected opponent wins when grace runs out. Two absent players receive no victory.
-- A waiting invitation lasts 15 minutes. After pairing, both guests have 20 seconds to connect and become ready. A failed handoff closes the room. A rematch request waits 30 seconds. Unused results and expired invitation notices are removed after five minutes. The directory validates stale assignment pointers against the room on the next request.
+- A waiting invitation lasts 15 minutes. After pairing, both guests have 20 seconds to connect and become ready. If a socket disappears during reservation, the remaining guest keeps their place in the queue. If a player cancels after assignment or misses the connection deadline, the room closes and the waiting casual client resumes its search. A rematch request waits 30 seconds. Unused results and expired invitation notices are removed after five minutes. The directory validates stale assignment pointers against the room on the next request.
 - The [Zustand transport](../apps/web/src/features/multiplayer/client.ts) uses exponential backoff with jitter. It syncs when a tab returns and probes once if a due update is missing. Normal operation uses no heartbeat. The [view adapter](../apps/web/src/features/multiplayer/OnlineGame.tsx) supplies the same match components used by practice.
+
+## Local fault checks
+
+Run `pnpm test:worker` for the local workerd integration suite and [100 virtual-clock matches](../apps/worker/test/simulation.test.ts). The simulations feed the room's actual commands, clock transitions and private snapshots to two simulated recipients with delayed and reordered messages. They exercise retries, refresh, overlapping absences, automatic picks, late actions and simultaneous rematch requests. A failure includes the seed and action trace. To replay seed 37 alone, run the following command.
+
+```sh
+pnpm --filter @one-wicket/worker exec vitest run test/simulation.test.ts -t 'seed 37$'
+```
+
+Run `node tools/room-load.mjs` with Node 24 on Linux or macOS to play ten concurrent rooms using 20 WebSocket clients. The script starts its own loopback Worker with an empty environment file and disposable storage. It verifies both guests' views, hidden moves, scorelines, winners, socket closure and session release, then stops the Worker. These are local protocol clients and virtual players. Browser journeys are tested separately.
 
 ## Limits
 

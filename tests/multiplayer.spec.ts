@@ -10,7 +10,11 @@ type Frame = {
 import { expect, test, type Page, type Browser } from '@playwright/test'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const phase = (page: Page, value: string) =>
-  expect(page.locator('.game')).toHaveAttribute('data-phase', value, { timeout: 9000 })
+  page.waitForFunction(
+    (phase) => document.querySelector('.game')?.getAttribute('data-phase') === phase,
+    value,
+    { timeout: 9000 },
+  )
 async function player(browser: Browser, mobile: boolean, name: string) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },

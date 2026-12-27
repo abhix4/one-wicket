@@ -17,9 +17,9 @@ export function Choices({ open, preview }: { open: OpenPanel; preview: (index: n
           <span>One wicket.</span>
         </h1>
         <p>
-          The playground classic, now online.
+          Pick 1–6. The batter scores their pick.
           <br />
-          Read your opponent and chase the score.
+          Match it as the bowler and they’re out!
         </p>
       </div>
       <motion.div

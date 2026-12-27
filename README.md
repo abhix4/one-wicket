@@ -4,9 +4,9 @@
 
 [How to play](#how-to-play) · [Run locally](#local-development) · [Configure hosting](#environment-variables) · [Project structure](#project-structure) · [Contribution guidelines](#contribution-guidelines)
 
-![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/screenshots/one-wicket-1440x900.png)
+![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/review/after/desktop-lobby.jpg)
 
-[Mobile view](docs/screenshots/one-wicket-390x844.png) · [Practice walkthrough](docs/gameplay/README.md) · [Two-player recording](docs/multiplayer/match.mp4)
+[Mobile view](docs/review/after/phone-lobby.jpg) · [Four to win](apps/web/public/tutorial/landscape.mp4) · [Two-player reconnect](docs/review/duel.mp4) · [Before and after](docs/review/README.md)
 
 ## How to play
 
@@ -16,7 +16,7 @@
 | --- | --- |
 | **Practice with Bot** | Pick Chotu (Easy), Sunny (Medium), or Blaze (Hard). Play at your own pace. |
 | **Play a Friend** | Select **Create room** and share the link or eight-character code. Your friend can open the link or enter the code and select **Join**. Invitations last 15 minutes. |
-| **Casual Match** | Join the queue to play another guest. After 15 seconds you can switch to practice or keep waiting. |
+| **Casual Match** | Join the queue to play another guest. You can switch to bot practice at any time. A missed connection before the toss puts the waiting guest back in the queue. |
 
 Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot-picker.png). Ranked matches are still in preview, and the leaderboard uses [sample players](apps/web/src/features/lobby/fixtures.ts).
 
@@ -32,7 +32,11 @@ Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot
 
 You bat and pick **6** while the bowler picks **4**. You score six runs. On the next ball, you both pick **3**. You’re out for six, so your opponent needs **7** to win.
 
-To try a delivery, open **How to play** in the lobby. In the [batting example](docs/screenshots/one-wicket-390x844.rules.png), the bowler has picked **3**. Pick **3** to see a wicket or any other number to score.
+To try a delivery, open **How to play** in the lobby. In the [batting example](docs/review/after/phone-tutorial.jpg), the bowler has picked **3**. Pick **3** to see a wicket or any other number to score.
+
+**Four to win** is a 46-second tutorial. Press the gold play button for the [landscape](apps/web/public/tutorial/landscape.mp4) or [portrait](apps/web/public/tutorial/portrait.mp4) cut. The first play chooses the orientation and codec. Rotating keeps the current film and position. Use the player controls to pause, seek and enter fullscreen. English [captions](apps/web/public/tutorial/en.vtt) and a [transcript](apps/web/public/tutorial/transcript.txt) are available inside the dialog.
+
+**Try the last ball** puts you on 10 chasing 14. Mira commits her pick before your turn. A different 4, 5 or 6 wins, a different 3 ties, and a match is out. The challenge ends there, even on a tie. Retry for a fresh delivery or choose **Full practice**. Challenge results never enter the practice record.
 
 <details>
 <summary>Match timers, reconnecting, rematches and preferences</summary>
@@ -92,10 +96,10 @@ The [game engine](packages/game-engine/src/index.ts) takes a match state and a p
 <summary>Bot strategies, rendering and artwork</summary>
 
 - The [bots](apps/web/src/features/practice/bot.ts) use completed deliveries and the score. Chotu picks randomly. Sunny looks for repeated choices. Blaze also considers sequences, balls remaining, and the scoring rate needed to win.
-- The [match controller](apps/web/src/features/practice/useMatch.ts) handles timing, keyboard input, sound, and pauses. [Ball flight](apps/web/src/features/practice/Flight.tsx) uses the [same trajectories](apps/web/src/features/practice/flightPath.ts) for WebGL and the WebP fallback.
-- [CricketBall](apps/web/src/scenes/CricketBall.tsx) shares geometry across the three lobby balls. The [shader](apps/web/src/scenes/ball.frag) draws outlines, shading, and numbers. The [ball palette](apps/web/src/scenes/design.ts) gives each number a consistent color. All six playing balls show a neutral back before the reveal.
+- The [match controller](apps/web/src/features/practice/useMatch.ts) handles timing, keyboard input, sound, and pauses. [Ball flight](apps/web/src/features/practice/Flight.tsx) uses the [same trajectories](apps/web/src/features/practice/flightPath.ts) for WebGL and the SVG fallback.
+- [CricketBall](apps/web/src/scenes/CricketBall.tsx) shares geometry across the three lobby balls. The [shader](apps/web/src/scenes/ball.frag) draws outlines, shading, and numbers. The [shared vector paths](apps/web/src/scenes/design.ts) give each cherry-red ball the same cream digit in WebGL, the SVG fallback and the film. The backs hide the digits before the reveal.
 - The [lobby scene](apps/web/src/scenes/Hero.tsx) loads a single React Three Fiber canvas, pauses behind dialogs, and falls back to local stills when WebGL is unavailable. Drag a ball to tilt it. Click it or press **Enter** or **Space** on a focused ball to make it bounce.
-- The [illustration guide](docs/illustrations.md) covers the stadium, mascots, and equipment. The [design reference](https://www.nothing-but-rockpaperscissors.com/en/) informed the compact navigation and responsive layout.
+- The [illustration guide](docs/illustrations.md) covers the stadium, mascots, and equipment. The [review gallery](docs/review/README.md) compares lobby, pitch and result views.
 
 </details>
 
@@ -113,17 +117,21 @@ Install Chromium once for Playwright. Run these commands from the workspace root
 
 ```sh
 pnpm exec playwright install chromium
+pnpm lint
 pnpm test
 pnpm test:e2e
 pnpm build
 ```
 
+- `pnpm lint` checks formatting with Prettier. The build and browser suite also run strict TypeScript checks.
 - `pnpm test` runs the engine, bot, rendering, and Worker suites with Vitest. Use `pnpm test:worker` for the Worker suite alone.
 - `pnpm test:e2e` starts or reuses the local servers and runs Playwright in Chromium. Tests cover keyboard and touch controls, responsive layouts, rendering fallbacks, and two-player matches. Browser tests use emulated viewports.
-- `pnpm build` type-checks and bundles the client and Worker. Run `pnpm preview` to inspect the optimized web app at [localhost on port 4173](http://localhost:4173/). Use `pnpm dev` for multiplayer.
+- `pnpm build` type-checks and bundles the client and Worker. Run `pnpm preview` to inspect the optimized web app at [localhost on port 4173](http://localhost:4173/). Use `pnpm dev` for local multiplayer. For an optimized local frontend without production overrides, run `pnpm build:local` followed by `DEV_WORKER_URL=http://127.0.0.1:8787 pnpm preview` with the local Worker running.
 
 <details>
-<summary>Screenshot gallery and capture commands</summary>
+<summary>Earlier screenshots and capture commands</summary>
+
+These images document the original artwork. See [current review](docs/review/README.md) for the red balls and final multiplayer build.
 
 **Lobby** · [320 × 568](docs/screenshots/one-wicket-320x568.png) · [375 × 812](docs/screenshots/one-wicket-375x812.png) · [390 × 844](docs/screenshots/one-wicket-390x844.png) · [430 × 932](docs/screenshots/one-wicket-430x932.png) · [768 × 1024](docs/screenshots/one-wicket-768x1024.png) · [844 × 390 landscape](docs/screenshots/one-wicket-844x390.png) · [1280 × 720](docs/screenshots/one-wicket-1280x720.png) · [1440 × 900](docs/screenshots/one-wicket-1440x900.png) · [1920 × 1080](docs/screenshots/one-wicket-1920x1080.png)
 
@@ -150,14 +158,11 @@ pnpm screenshots --build
 
 </details>
 
-### Regenerating artwork
+### Regenerating artwork and the tutorial
 
-The generated ball images are included. After changing the model, shader, type, or palette, inspect the [isolated ball](http://localhost:5173/material-proof?ball=6) with `pnpm dev` running. To refresh the stills, use ImageMagick 6 with WebP support and Playwright’s Chromium.
+Run `node tools/stills.mjs` after changing the [ball designs](apps/web/src/scenes/design.ts). You can inspect a single ball in development at [the material preview](http://localhost:5173/material-proof?ball=6).
 
-```sh
-node tools/stills.mjs
-node tools/stills.mjs --play
-```
+Run **`pnpm tutorial`** from the repository root with Node 24, the workspace dependencies, Playwright Chromium, FFmpeg and ffprobe installed. The [film script](tools/tutorial/fixture.ts) runs through the shared engine. The [preflight tests](packages/game-engine/src/tutorial.test.ts) check every reveal, score and challenge result. The renderer uses local game art, trajectories and sound effects with fixed frame times. It generates two MP4s, two WebM alternatives and the posters in [public/tutorial](apps/web/public/tutorial/). The captions and transcript live beside the videos. The render entry and full match fixture stay out of the application bundle.
 
 ## Cloudflare and deployment status
 

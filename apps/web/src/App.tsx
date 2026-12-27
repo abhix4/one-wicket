@@ -1,7 +1,7 @@
 import { useStore } from 'zustand'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { online, startOnline, monitor } from './features/multiplayer/client'
-import { Online } from './features/multiplayer/Online'
+import './features/multiplayer/online.css'
 import { Picker } from './features/practice/Picker'
 import Practice from './features/practice/Practice'
 import type { Difficulty } from './features/practice/bot'
@@ -14,6 +14,10 @@ import { Rankings } from './features/lobby/Rankings'
 import type { Panel as PanelId } from './features/lobby/modes'
 import { useSound } from './lib/sound'
 import Hero from './scenes/Hero'
+
+const Online = lazy(async () => ({
+  default: (await import('./features/multiplayer/Online')).Online,
+}))
 
 export default function App() {
   const [panel, setPanel] = useState<PanelId | null>(null)
@@ -35,7 +39,15 @@ export default function App() {
   if (screen)
     return (
       <MotionConfig reducedMotion="user">
-        <Online sound={sound} practice={() => open('practice')} />
+        <Suspense
+          fallback={
+            <div className="lobby" role="status">
+              Connecting…
+            </div>
+          }
+        >
+          <Online sound={sound} practice={() => open('practice')} />
+        </Suspense>
       </MotionConfig>
     )
   if (level)
@@ -49,7 +61,10 @@ export default function App() {
       <div
         className="lobby"
         onClickCapture={(e) => {
-          if ((e.target as HTMLElement).closest('button:not([data-audio-toggle],.hit)')) sound.tap()
+          if (
+            (e.target as HTMLElement).closest('button:not([data-audio-toggle],.hit,.how-to button)')
+          )
+            sound.tap()
         }}
       >
         <Header open={open} sound={sound.enabled} toggle={sound.toggle} />
@@ -74,7 +89,7 @@ export default function App() {
         {panel === 'practice' ? (
           <Picker close={() => open(null)} play={start} />
         ) : (
-          panel && <Panel panel={panel} open={open} close={() => open(null)} />
+          panel && <Panel sound={sound} panel={panel} open={open} close={() => open(null)} />
         )}
       </div>
     </MotionConfig>

@@ -16,6 +16,7 @@ export interface Pose extends Mark {
   spin: number
   flip: number
   lift: number
+  squash: number
   hidden: boolean
   visible: boolean
   trail: boolean
@@ -38,6 +39,7 @@ export function poseAt(
     spin: 0,
     flip: 0,
     lift: 0,
+    squash: 0,
     visible: true,
     hidden: false,
     trail: false,
@@ -48,13 +50,20 @@ export function poseAt(
     const from = seat
       ? { x: pad.x + pad.size * 0.45, y: -pad.size * 0.55, size: pad.size * 0.7 }
       : layout.origin
-    const p = reduced ? 1 : unit((time - wait) / 355)
+    const elapsed = time - wait
+    const p = reduced ? 1 : unit((elapsed - 45) / 305)
     pose.x = lerp(from.x, pad.x, ease(p))
     pose.y = lerp(from.y, pad.y, ease(p))
     pose.size = lerp(from.size, pad.size, ease(p))
     pose.flip = seat ? Math.PI : ease(p) * Math.PI
     pose.spin = (seat ? -1 : 1) * Math.PI * Math.sin(Math.PI * p) * (seat ? 0.9 : 0.35)
-    pose.lift = pad.size * (arc(p) * 0.22 + arc(unit((time - wait - 355) / 105)) * 0.055)
+    if (!reduced) {
+      const dip = arc(unit(elapsed / 52))
+      const landing = arc(unit((elapsed - 328) / 66))
+      const bounce = arc(unit((elapsed - 377) / 82))
+      pose.squash = dip * 0.08 + landing * 0.12
+      pose.lift = pad.size * (arc(p) * 0.25 + bounce * 0.048 - pose.squash / 2)
+    }
     pose.hidden = !!seat || p > 0.17
   }
   if (game.phase === 'REVEAL' && !reduced) {
@@ -63,7 +72,8 @@ export function poseAt(
     pose.flip = seat ? rotation : -rotation
     pose.spin = (seat ? 1 : -1) * 0.25 * Math.sin(Math.PI * p)
     pose.hidden = p < 0.51
-    pose.lift = pad.size * 0.062 * arc(p)
+    pose.squash = 0.08 * arc(unit((time - 262) / 48))
+    pose.lift = pad.size * (0.094 * arc(p) - pose.squash / 2)
   }
   if (game.phase !== 'RESULT' || reduced) return pose
   const i = game.innings.at(-1)!,
@@ -103,7 +113,7 @@ export function poseAt(
     pose.size *= six ? 1 + arc(p) * 0.32 - p * 0.28 : 1 - progress * 0.41
     pose.spin = sign * progress * (six ? 7 : four ? 15 : 4)
     pose.flip = progress * (four ? 8 : 3.3)
-    pose.trail = six && p > 0.04 && p < 0.96
+    pose.trail = (six || four) && p > 0.04 && p < 0.96
   } else {
     const p = ease(unit(time / 370))
     pose.x -= sign * p * pad.size * 0.48

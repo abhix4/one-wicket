@@ -5,18 +5,20 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { type Action, type Ball } from '@one-wicket/game-engine'
 import { begin, randomSource, update, type Session } from './session'
 import type { Difficulty } from './bot'
-import type { Cue } from '../../lib/sound'
+import { stopEffects, type Cue } from '../../lib/sound'
 
 export function duration(s: Session, lag: number, reduced: boolean) {
   const g = s.game
-  const last = g.innings.at(-1)?.history.at(-1)
+  const innings = g.innings.at(-1)
+  const finalBall = !!innings && innings.limit - innings.history.length === 1
+  const last = innings?.history.at(-1)
   switch (g.phase) {
     case 'PICK':
       return s.delay
     case 'LOCKED':
-      return lag + (reduced ? 210 : 500)
+      return lag + (reduced ? 210 : finalBall ? 775 : 585)
     case 'REVEAL':
-      return reduced ? 620 : g.innings.length ? 895 : 1040
+      return reduced ? 670 : finalBall ? 1080 : g.innings.length ? 940 : 1040
     case 'RESULT':
       return reduced
         ? 700
@@ -152,8 +154,14 @@ export function useCues(game: Game, fx: (cue: Cue) => void) {
   const sound = useRef(fx)
   sound.current = fx
   useEffect(() => {
-    const last = game.innings.at(-1)?.history.at(-1)
+    const innings = game.innings.at(-1)
+    const last = innings?.history.at(-1)
+    if (document.hidden) return
+    if (game.phase === 'CALL' || game.phase === 'COMPLETE') stopEffects()
     switch (game.phase) {
+      case 'PICK':
+        if (innings && innings.limit - innings.history.length === 1) sound.current('final')
+        break
       case 'LOCKED':
         sound.current('choose')
         break
@@ -174,4 +182,5 @@ export function useCues(game: Game, fx: (cue: Cue) => void) {
         break
     }
   }, [game.phase, game.turn])
+  useEffect(() => stopEffects, [])
 }

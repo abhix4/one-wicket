@@ -1,13 +1,5 @@
 import { createStore } from 'zustand/vanilla'
-import {
-  serverEvent,
-  errors,
-  type Profile,
-  type Player,
-  type Problem,
-  type Snapshot,
-  type Intent,
-} from '@one-wicket/shared'
+import type { Profile, Player, Problem, Snapshot, Intent, ClientEvent } from '@one-wicket/shared'
 
 type Status =
   | 'DISCONNECTED'
@@ -26,19 +18,35 @@ type State = {
   player?: Player
   code: string
   room?: Snapshot
+  selection?: Extract<ClientEvent, { type: 'SELECT_NUMBER' }>
+  lostAt?: number
+  assigning?: boolean
   since: number
   offset: number
   error?: Problem
 }
-const initial: State = { status: 'DISCONNECTED', screen: null, code: '', since: 0, offset: 0 }
+const initial: State = {
+  status: 'DISCONNECTED',
+  screen: null,
+  code: '',
+  since: 0,
+  offset: 0,
+  lostAt: undefined,
+  assigning: false,
+  selection: undefined,
+}
 export const online = createStore<State>(() => initial)
 const set = online.setState
 const state = online.getState
 const apiOrigin = import.meta.env.VITE_API_URL || location.origin
 const socketOrigin = import.meta.env.VITE_WS_URL || apiOrigin.replace(/^http/, 'ws')
 
+// The lobby and offline bot do not need the protocol validator.
+let protocol: typeof import('@one-wicket/shared')
 function problem(e: unknown): Problem {
-  return typeof e === 'string' && Object.hasOwn(errors, e) ? (e as Problem) : 'UNAVAILABLE'
+  return typeof e === 'string' && protocol && Object.hasOwn(protocol.errors, e)
+    ? (e as Problem)
+    : 'UNAVAILABLE'
 }
 async function request<T>(path: string, body?: Profile): Promise<T> {
   const res = await fetch(new URL('/api/' + path, apiOrigin), {
@@ -54,7 +62,11 @@ async function request<T>(path: string, body?: Profile): Promise<T> {
 }
 let guestRequest: Promise<{ player: Player; active: string | null }> | undefined
 export function guest() {
-  guestRequest ??= request<{ player: Player; active: string | null }>('guest')
+  guestRequest ??= import('@one-wicket/shared')
+    .then((module) => {
+      protocol = module
+      return request<{ player: Player; active: string | null }>('guest')
+    })
     .then((data) => {
       set({ player: data.player })
       return data
@@ -108,21 +120,50 @@ function clearSocket() {
 }
 function fail(reason: unknown) {
   clearSocket()
-  set({ status: 'ERROR', error: problem(reason) })
+  set({ status: 'ERROR', error: problem(reason), selection: undefined })
 }
 export function send(intent: Intent) {
   if (ws?.readyState !== WebSocket.OPEN) return
   const actionId = id()
   if (intent.type === 'REQUEST_STATE_SYNC') sync = { actionId, at: Date.now() }
+  if (intent.type === 'SELECT_NUMBER') {
+    // Guard both the pointer and the key handler synchronously, before React paints.
+    if (state().selection) return
+    set({ selection: { ...intent, actionId } })
+  }
   ws.send(JSON.stringify({ ...intent, actionId }))
 }
+function resumeSearch() {
+  history.replaceState(null, '', '/')
+  void startOnline('queue')
+}
 function showRoom(r: Snapshot) {
+  const { selection, room, status, assigning } = state()
   if (r.status === 'CLOSED') {
+    if (r.mode === 'CASUAL' && r.notice === 'left' && (assigning || room?.status === 'WAITING'))
+      return resumeSearch()
     fail(r.notice === 'expired' ? 'EXPIRED' : 'LEFT')
     return
   }
+  const outstanding =
+    selection &&
+    selection.deliveryId === r.deliveryId &&
+    selection.matchId === r.matchId &&
+    r.game.phase === 'PICK' &&
+    !r.locked[r.seat]
+  // Re-use the original action ID only when the fresh snapshot still needs our pick.
+  if (
+    outstanding &&
+    r.remaining === null &&
+    (status === 'RECONNECTING' || room?.remaining != null) &&
+    ws?.readyState === WebSocket.OPEN
+  )
+    ws.send(JSON.stringify(selection))
   set({
     room: r,
+    assigning: r.mode === 'CASUAL' && r.status === 'WAITING',
+    lostAt: undefined,
+    selection: outstanding ? selection : undefined,
     status:
       r.status === 'COMPLETE'
         ? 'MATCH_COMPLETE'
@@ -162,7 +203,7 @@ function retry() {
   if (state().status === 'ERROR' || !state().screen) return
   clearSocket()
   if (retries >= 9) return fail('LOST')
-  set({ status: 'RECONNECTING' })
+  set({ status: 'RECONNECTING', lostAt: state().lostAt ?? Date.now() })
   const attempt = epoch
   backoff = window.setTimeout(
     async () => {
@@ -174,7 +215,10 @@ function retry() {
         if (attempt !== epoch) return
         if (old !== result.player.id) return fail('SESSION')
         if (screen === 'queue' && result.active) return enter(result.active)
-        if (code && result.active !== code) return fail('LEFT')
+        if (code && result.active !== code) {
+          if (state().assigning && !result.active) return resumeSearch()
+          return fail('LEFT')
+        }
         connect(code || 'queue')
       } catch {
         if (attempt === epoch) retry()
@@ -203,7 +247,7 @@ function connect(channel: string) {
     if (ws !== socket) return
     let msg
     try {
-      msg = serverEvent.parse(JSON.parse(event.data))
+      msg = protocol.serverEvent.parse(JSON.parse(event.data))
     } catch {
       return fail('UNAVAILABLE')
     }
@@ -248,7 +292,7 @@ function connect(channel: string) {
 }
 function enter(code: string) {
   roomPath(code)
-  set({ screen: 'room', code, status: 'CONNECTING' })
+  set({ screen: 'room', code, status: 'CONNECTING', assigning: state().screen === 'queue' })
   connect(code)
 }
 export async function startOnline(screen: Destination, code = '') {

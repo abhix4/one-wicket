@@ -86,9 +86,8 @@ export function Toss({ match: m }: { match: Match }) {
       ) : (
         <>
           <div className="equation">
-            <img src={'/pick-' + toss.moves[0] + '.webp'} alt={String(toss.moves[0])} /> +{' '}
-            <img src={'/pick-' + toss.moves[1] + '.webp'} alt={String(toss.moves[1])} /> ={' '}
-            {toss.sum}
+            <img src={'/pick-' + toss.moves[0] + '.svg'} alt={String(toss.moves[0])} /> +{' '}
+            <img src={'/pick-' + toss.moves[1] + '.svg'} alt={String(toss.moves[1])} /> = {toss.sum}
           </div>
           <p className="kicker">{toss.parity} wins!</p>
           <h1>{toss.winner === 0 ? 'You won the toss!' : bot.name + ' won the toss!'}</h1>
@@ -100,7 +99,7 @@ export function Toss({ match: m }: { match: Match }) {
                   key={role}
                   onClick={() => m.send({ type: 'role', seat: 0, role })}
                 >
-                  <img src={role === 'Bat' ? bat : '/ball-6.webp'} alt="" />
+                  <img src={role === 'Bat' ? bat : '/ball-6.svg'} alt="" />
                   {role} first
                 </button>
               ))}

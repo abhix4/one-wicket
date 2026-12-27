@@ -8,7 +8,6 @@ import { OnlineGame } from './OnlineGame'
 import { Popover } from '../practice/Picker'
 import { Editor } from './Editor'
 import { Mascot } from '../../assets/mascots'
-import './online.css'
 
 function Avatar({ player }: { player: Player | null }) {
   return (
@@ -23,7 +22,7 @@ function Avatar({ player }: { player: Player | null }) {
 function Spinner() {
   return (
     <div className="orb">
-      <img src="/pick-0.webp" alt="" />
+      <img src="/pick-0.svg" alt="" />
     </div>
   )
 }
@@ -199,7 +198,7 @@ function Friends({ invite, player }: { invite: string; player: Player }) {
 export function Online({ sound, practice }: { sound: Sound; practice: () => void }) {
   const { status, room: r, player, error, code, since, offset } = useStore(online)
   const [time, tick] = useState(Date.now)
-  const now = time + offset
+  const now = Math.max(time, Date.now()) + offset
   const elapsed = Math.max(0, Math.floor((now - since) / 1000))
   const game = !error && r && (r.status === 'PLAYING' || r.status === 'COMPLETE')
   const home = () => void leaveOnline()
@@ -208,10 +207,21 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
     practice()
   }
   const invalidRoom = error === 'MISSING' || error === 'EXPIRED' || error === 'FULL'
+  const cadence =
+    status === 'IN_GAME'
+      ? 160
+      : status === 'RECONNECTING' ||
+          status === 'SEARCHING' ||
+          r?.status === 'STARTING' ||
+          r?.status === 'WAITING' ||
+          r?.offer != null
+        ? 500
+        : 0
   useEffect(() => {
-    const timer = setInterval(() => tick(Date.now()), 160)
+    if (!cadence) return
+    const timer = setInterval(() => tick(Date.now()), cadence)
     return () => clearInterval(timer)
-  }, [])
+  }, [cadence])
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !game) home()
@@ -253,7 +263,7 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
         <section className="center-scene pairing" key={status}>
           {error ? (
             <>
-              <img className="friend-art" src="/pick-0.webp" alt="" />
+              <img className="friend-art" src="/pick-0.svg" alt="" />
               <h1>{errors[error]}</h1>
               {invalidRoom ? (
                 <button className="gold-button" onClick={() => void startOnline('friend')}>
@@ -340,12 +350,10 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
               <button className="cancel-search" onClick={home}>
                 <X size={18} /> Cancel
               </button>
-              {elapsed >= 15 && (
-                <button className="gold-button" onClick={switchToPractice}>
-                  <Bot size={19} />
-                  Practice with Bot
-                </button>
-              )}
+              <button className="gold-button" onClick={switchToPractice}>
+                <Bot size={19} />
+                Practice with Bot
+              </button>
             </>
           ) : status === 'CONNECTED' && player ? (
             <Friends player={player} invite={code} />

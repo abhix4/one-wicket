@@ -60,7 +60,7 @@ test('bat first, boundaries, defend, rematch, lose, switch opponents and exit', 
   await expect(page.locator('.instruction h2')).toHaveText('Choose your shot')
   await expect(page.locator('.over [aria-current]')).toHaveAccessibleName('Ball 1, Current')
   await button(page, 'Pick 2').hover()
-  await expect(page.locator('.seat-0 img')).toHaveAttribute('src', '/pick-2.webp')
+  await expect(page.locator('.seat-0 img')).toHaveAttribute('src', '/pick-2.svg')
   await play(page, 6, 'PICK', 'key')
   await expect(page.locator('.seat-0 img')).toHaveCount(0)
   await expect(page.locator('.over [aria-current]')).toHaveAccessibleName('Ball 2, Current')
@@ -82,8 +82,10 @@ test('bat first, boundaries, defend, rematch, lose, switch opponents and exit', 
   await advance(page, 5100)
   await state(page, 'PICK')
   await play(page, 1, 'COMPLETE')
-  await expect(page.locator('.result-sheet')).toContainText('So close!')
+  // A six chasing one on the first ball is a decisive loss.
+  await expect(page.getByRole('heading', { name: 'You lost' })).toBeFocused()
   await expect(page.locator('.result-sheet')).toContainText('Chotu won by 1 wicket.')
+  await expect(page.locator('.finish-line')).toHaveText('Chase complete with 5 balls left.')
   await button(page, 'Change difficulty').click()
   await expect(page.locator('.practice-total')).toHaveText('1W · 1L')
   await page.getByRole('checkbox').uncheck()
@@ -96,6 +98,21 @@ test('bat first, boundaries, defend, rematch, lose, switch opponents and exit', 
   await page.keyboard.press('Escape')
   await button(page, 'Leave match').click()
   await expect(button(page, 'Practice with Bot')).toBeVisible()
+})
+test('first innings and the final pick explain a one-run defeat', async ({ page }) => {
+  await open(page)
+  await start(page, 'Bowl')
+  await expect(page.locator('.batting-info strong')).toHaveText('You’re bowling')
+  await play(page, 6)
+  await play(page, 1, 'BREAK')
+  await button(page, 'Continue').click()
+  await expect(page.locator('.instruction p')).toHaveText('You need 5 from 6 balls to win.')
+  await play(page, 3)
+  await expect(page.locator('.instruction p')).toHaveText('You need 2 from 5 balls to win.')
+  await play(page, 1, 'COMPLETE')
+  await expect(page.getByRole('heading', { name: 'So close!' })).toBeFocused()
+  await expect(page.locator('#match-outcome')).toContainText('Chotu won by 1 run.')
+  await expect(page.locator('.finish-line')).toHaveText('You were out on ball 2.')
 })
 test('bowl first, chase, toggle sound, and return to the lobby', async ({ page }) => {
   await open(page)
@@ -126,7 +143,7 @@ test('bot calls its own role after winning toss and exit pauses the reveal', asy
   await advance(page)
   await state(page, 'REVEAL')
 })
-test('tied scores trigger repeated one-ball rounds', async ({ page }) => {
+async function firstTieBreak(page: Page) {
   await open(page)
   await start(page, 'Bat')
   await play(page, 4, 'BREAK')
@@ -137,13 +154,53 @@ test('tied scores trigger repeated one-ball rounds', async ({ page }) => {
   await expect(page.locator('.scoreboard li')).toHaveCount(1)
   await play(page, 5, 'BREAK')
   await button(page, 'Continue').click()
+}
+test('the first tie-break fits alongside both innings after rotation', async ({ page }) => {
+  await firstTieBreak(page)
+  await play(page, 6, 'COMPLETE')
+  await page.clock.resume()
+  await expect(page.locator('.result-sheet')).toHaveCSS('opacity', '1')
+  const rows = page.locator('.line-score')
+  await expect(rows).toHaveCount(4)
+  for (const [width, height] of [
+    [1024, 768],
+    [375, 722],
+    [320, 568],
+    [844, 390],
+    [568, 320],
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const item of [
+      rows.first(),
+      rows.last(),
+      button(page, 'Play again'),
+      button(page, 'Return home'),
+    ]) {
+      await expect(item).toBeInViewport({ ratio: 0.99 })
+    }
+    if (process.env.REVIEW_DIR)
+      await page.screenshot({ path: process.env.REVIEW_DIR + '/tie-' + width + '.jpg' })
+  }
+})
+test('tied scores trigger repeated one-ball rounds', async ({ page }) => {
+  await firstTieBreak(page)
   await play(page, 1, 'SUDDEN_DEATH')
   await button(page, 'Continue').click()
   await play(page, 6, 'BREAK')
   await button(page, 'Continue').click()
   await play(page, 4, 'COMPLETE')
+  await page.clock.resume()
+  await expect(page.locator('.result-sheet')).toHaveCSS('opacity', '1')
   await expect(page.locator('.line-score')).toHaveCount(6)
   await expect(page.locator('.result-sheet')).toContainText('You won by 6 runs in sudden death.')
+  await expect(page.locator('.score-hint')).toContainText('2 tie-breaks')
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(page.locator('.line-score').last()).toBeInViewport({ ratio: 0.99 })
+  await expect(button(page, 'Return home')).toBeInViewport({ ratio: 0.99 })
+  const scores = page.getByRole('region', { name: 'Innings scores' })
+  await scores.focus()
+  await page.keyboard.press('Home')
+  await expect(page.locator('.line-score').first()).toBeInViewport({ ratio: 0.99 })
 })
 test('mobile touch with no WebGL uses the same rules', async ({ browser }) => {
   const context = await browser.newContext({
@@ -184,6 +241,7 @@ test('all six selectors and the scoreboard stay inside the viewport', async ({ p
   await expect(page.locator('canvas')).toHaveCount(0)
   for (const [width, height] of [
     [320, 568],
+    [360, 800],
     [568, 320],
     [700, 850],
     [375, 812],
@@ -200,6 +258,15 @@ test('all six selectors and the scoreboard stay inside the viewport', async ({ p
     const boxes = await page
       .locator('.shot,.runs,.over-info,.batting-info,.instruction,.exit')
       .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()))
+    const targets = await page
+      .locator('.shot,.speaker,.exit')
+      .evaluateAll((hits) =>
+        hits.map((hit) =>
+          Math.min(hit.clientWidth + hit.clientLeft * 2, hit.clientHeight + hit.clientTop * 2),
+        ),
+      )
+    expect(targets).toHaveLength(8)
+    expect(Math.min(...targets), String(width)).toBeGreaterThanOrEqual(44)
     for (const [i, rect] of boxes.entries()) {
       expect(rect.left).toBeGreaterThanOrEqual(0)
       expect(rect.right).toBeLessThanOrEqual(width + 1)

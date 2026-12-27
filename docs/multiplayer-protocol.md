@@ -19,7 +19,7 @@ The profile name has 2–14 ASCII letters or digits with optional single spaces,
 
 ## Client messages
 
-Every text message is a strict object with `type` and a UUID `actionId`. The limit is 1,024 characters. The following table lists additional fields.
+Every text message is a strict object with `type` and a UUID `actionId`. The limit is 1,024 characters. Use a new ID for each new decision. Retrying the exact accepted command from the same seat within the current match returns `STATE_SYNC` with the original acknowledgement. Reusing an accepted ID with a different payload or seat returns `STALE`. Once a rematch starts, any command with the previous match ID is stale.
 
 | Type | Additional fields and rules |
 | --- | --- |
@@ -57,6 +57,7 @@ All events from PLAYER_JOINED through STATE_SYNC use `{ type, serverTime, state,
 - `code, mode, matchId, version, seat, players, ready, status` identify the match and its participant view. The version increases on mutations and stays unchanged on reads.
 - `game` includes phase, turn, redacted picks, call, toss, innings and winner. Innings include batter, score, limit, target and a history of moves, runs and wickets. Arrays are ordered by seat 0 then seat 1. For each scoring result the most recent history entry is authoritative.
 - `deliveryId, locked, automatic, startedAt, deadline, nextPhase` describe the current action or presentation. nextPhase is populated for reveal and result. A locked pick remains hidden from the opponent through LOCKED.
-- `disconnects, remaining, offer, notice, forfeit` carry reconnect deadlines, paused time, rematch requester, lifecycle notice and reason for a forfeit. Absence is represented by null.
+- `disconnects, pauseLeft, remaining` carry per-seat grace deadlines, cumulative milliseconds available at the start of the next interruption and the frozen phase duration left in milliseconds. A current interruption uses its absolute `disconnects` deadline. The server charges elapsed time to the absent seat on return.
+- `offer, notice, forfeit` carry the rematch requester, lifecycle notice and reason for a forfeit. Absence is represented by null.
 
-A client should ignore packets from replaced sockets and state versions it has already presented. After reconnect, request sync and restore the current view. Never re-submit an old choice automatically. No client sends scores, winner declarations, animation coordinates or timer ticks.
+A client ignores packets from replaced sockets and state versions it has already presented. After reconnect it restores the current view. It may retry an unacknowledged pick with its original action ID only if the same match and delivery still need that seat's pick and the clock is running. No client sends scores, winner declarations, animation coordinates or timer ticks.

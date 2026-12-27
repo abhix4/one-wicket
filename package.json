@@ -10,7 +10,10 @@
     "test:e2e": "tsc --noEmit && playwright test",
     "screenshots": "node tests/screenshots.mjs",
     "dev:web": "pnpm --filter @one-wicket/web dev",
-    "test:worker": "pnpm --filter @one-wicket/worker test"
+    "test:worker": "pnpm --filter @one-wicket/worker test",
+    "build:local": "pnpm --filter @one-wicket/web exec tsc --noEmit && pnpm --filter @one-wicket/web exec vite build --mode review",
+    "tutorial": "node tools/tutorial/render.mjs",
+    "lint": "prettier --check \"apps/{web,worker}/src/**/*.{tsx,ts,css}\" \"apps/worker/test/**/*.ts\" \"packages/*/src/*.ts\" \"tests/*.{ts,mjs}\" \"tools/**/*.{ts,mjs}\" playwright.config.ts apps/web/vite.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.55.0",

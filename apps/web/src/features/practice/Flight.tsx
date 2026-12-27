@@ -1,12 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
+import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { SceneBoundary, supported } from '../../scenes/Hero'
 import { poseAt, type Layout } from './flightPath'
 import type { Renderer } from './BallCanvas'
@@ -35,12 +27,10 @@ function measure(field: HTMLElement, n: number): Layout {
 
 export function Flight({
   match: m,
-  field,
   reduced,
   paused,
 }: {
   match: Match
-  field: RefObject<HTMLDivElement | null>
   reduced: boolean
   paused: boolean
 }) {
@@ -54,7 +44,8 @@ export function Flight({
   const driver = useRef<Renderer>({ poses: [], draw: () => {} })
   const game = m.game,
     phase = game.phase
-  const player = game.picks[0] ?? 6
+  const active = phase === 'LOCKED' || phase === 'REVEAL' || phase === 'RESULT'
+  const player = active ? (game.picks[0] ?? 6) : 6
   // A generic blank back faces the camera until the reveal starts.
   const opponent = phase === 'REVEAL' || phase === 'RESULT' ? game.picks[1]! : 6
   const progress = useRef({ game, time: 0 })
@@ -65,8 +56,15 @@ export function Flight({
   const phaseStart = network ? m.state.startedAt : 0
   const serverNow = network ? m.now : 0
   useLayoutEffect(() => {
-    if (phase === 'PICK' || paused) return
-    const stadium = field.current ?? container.current!.parentElement!
+    if (!active) {
+      if (driver.current.poses.length) {
+        driver.current.poses = []
+        driver.current.draw()
+      }
+      return
+    }
+    if (paused) return
+    const stadium = container.current!.parentElement!
     const layer = container.current!
     const sprites = Array.from(layer.querySelectorAll<HTMLElement>('.moving-ball'))
     const shadows = Array.from(layer.querySelectorAll<HTMLElement>('.moving-shadow'))
@@ -84,7 +82,7 @@ export function Flight({
       const now = performance.now()
       const time = now - start
       progress.current.time = time
-      if (isReady && last && now - last > 90 && ++slow > 5) {
+      if (isReady && last && now - last > 85 && ++slow >= 3) {
         lost()
         return
       }
@@ -97,11 +95,24 @@ export function Flight({
         const sprite = sprites[seat],
           shadow = shadows[seat]
         sprite.hidden = shadow.hidden = !p.visible
+        if (!p.visible) continue
         const scale = p.size / 100
-        const pos = 'translate3d(' + (p.x - 50) + 'px,' + (p.y - 50 - p.lift) + 'px,0)'
-        sprite.style.transform = pos + ' scale(' + scale + ') rotate(' + p.spin + 'rad)'
-        sprite.dataset.hidden = String(p.hidden)
-        sprite.dataset.trail = String(p.trail)
+        if (!isReady || reduced) {
+          const pos = 'translate3d(' + (p.x - 50) + 'px,' + (p.y - 50 - p.lift) + 'px,0)'
+          // A turning sphere keeps its silhouette. Only the seam shifts as
+          // both SVG faces exchange at the midpoint of the roll.
+          const roll = Math.sin(p.flip) * 0.62
+          sprite.style.transform =
+            pos +
+            ' scale(' +
+            scale * (1 + p.squash) +
+            ',' +
+            scale * (1 - p.squash) +
+            ') rotate(' +
+            (p.spin + roll) +
+            'rad)'
+          sprite.dataset.hidden = String(p.hidden)
+        }
         if (seat === game.innings.at(-1)?.batter) {
           for (const [j, path] of trail.entries()) {
             if (!p.trail) {
@@ -123,17 +134,19 @@ export function Flight({
             path.setAttribute('stroke-width', String(p.size * (j === 1 ? 0.062 : 0.026)))
           }
         }
+        const height = Math.max(0, p.lift) / p.size
+        const stretch = scale / (1 + height * 0.6)
         shadow.style.transform =
           'translate3d(' +
-          (p.x - 50 + p.size * 0.055) +
+          (p.x - 50) +
           'px,' +
-          (p.y - 50 + p.size * 0.14) +
+          (p.y - 50 + p.size * 0.454) +
           'px,0) scale(' +
-          scale +
+          stretch * 0.92 +
           ',' +
-          scale * 0.87 +
+          stretch * 0.205 +
           ')'
-        shadow.style.opacity = String(0.84 / (1 + p.lift / 65))
+        shadow.style.opacity = String(1 / (1 + height * 2.4))
       }
       driverState.draw()
       if (!reduced && time < end) frame = requestAnimationFrame(draw)
@@ -149,10 +162,11 @@ export function Flight({
       observer.disconnect()
       cancelAnimationFrame(frame)
     }
-  }, [game, phase, m.lag, player, paused, field, isReady, lost, reduced])
+  }, [game, active, phase, m.lag, player, paused, isReady, lost, reduced])
   return (
     <div
       className="flight"
+      data-active={active}
       data-renderer={isReady && use3d ? 'webgl' : 'stills'}
       ref={container}
       aria-hidden
@@ -167,8 +181,8 @@ export function Flight({
       ))}
       {seats.map((j) => (
         <div key={j} className="moving-ball">
-          <img src="/pick-0.webp" alt="" />
-          <img src={'/pick-' + (j ? opponent : player) + '.webp'} alt="" />
+          <img src="/pick-0.svg" alt="" />
+          <img src={'/pick-' + (j ? opponent : player) + '.svg'} alt="" />
         </div>
       ))}
       {use3d && (

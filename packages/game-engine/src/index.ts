@@ -1,4 +1,5 @@
 // A serializable match. Seat 0 calls the toss. Neither seat is inherently a bot.
+export { lastBall } from './lastBall'
 export const balls = [1, 2, 3, 4, 5, 6] as const
 export type Ball = (typeof balls)[number]
 export type Seat = 0 | 1

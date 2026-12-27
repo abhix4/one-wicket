@@ -46,6 +46,6 @@ pnpm test:e2e
 pnpm build
 ```
 
-Vitest runs the engine, renderer, bot and Worker suites. Cloudflare's runtime plugin runs the Hono routes, real Durable Objects, alarms and sockets in workerd. Tests advance persisted deadlines through the runtime test API. Playwright starts or reuses the local servers and uses independent Chromium contexts. With servers already running, set `LOBBY_URL` to override the test origin. Practice's deterministic fixtures require the Vite dev server. The web-only preview on 4173 does not include the Worker.
+Vitest runs the engine, renderer, bot and Worker suites. Cloudflare's runtime plugin runs the Hono routes, real Durable Objects, alarms and sockets in workerd. Tests advance persisted deadlines through the runtime test API. Playwright starts or reuses the local servers and uses independent Chromium contexts. With servers already running, set `LOBBY_URL` to override the test origin. Practice's deterministic fixtures require the Vite dev server. For a separate optimized frontend, use `pnpm build:local` and then `DEV_WORKER_URL=http://127.0.0.1:8787 pnpm preview` while the Worker runs. Open port 4173. The [QA report](review/README.md) includes browser, simulation, media and performance checks.
 
 With both servers running, `node tools/capture-online.mjs` saves screenshots and a silent side-by-side MP4 under [docs/multiplayer](multiplayer/README.md). It requires FFmpeg with libx264. Use `--fallback` to exercise the illustrated low-power renderer. The capture creates temporary local guests. No invitations are sent externally.

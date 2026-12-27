@@ -53,6 +53,7 @@ export default function Hero({
   const reduced = useReducedMotion()
   const field = useRef<HTMLDivElement>(null)
   const draw = useRef(() => {})
+  const wake = useRef(() => {})
   const hover = useRef(-1)
   const press = useRef({ index: -1, x: 0, y: 0 })
   const pulse = useRef([-Infinity, -Infinity, -Infinity])
@@ -60,26 +61,22 @@ export default function Hero({
   const suspended = useRef(paused)
   useEffect(() => {
     suspended.current = paused
+    if (!paused) wake.current()
   }, [paused])
   const linked = useRef(-1)
   const balls = useRef(designs.map(createBall))
   useEffect(() => {
     linked.current = preview
+    wake.current()
   }, [preview])
   useEffect(() => {
-    if (supported() && !reduced) {
-      let cancelled = false
-      document.fonts
-        .load('830 100px "Outfit Variable"')
-        .then(() => {
-          if (!cancelled) setWebgl(true)
-        })
-        .catch(() => {})
-      return () => {
-        cancelled = true
-      }
+    if (!supported() || reduced) {
+      onLost()
+      return
     }
-    onLost()
+    // Paint the launch controls first. Vector stamps need no font downloads.
+    const id = requestAnimationFrame(() => setWebgl(true))
+    return () => cancelAnimationFrame(id)
   }, [reduced, onLost])
   useEffect(() => {
     const stage = field.current!
@@ -90,7 +87,7 @@ export default function Hero({
     let box = stage.getBoundingClientRect(),
       last = 0,
       frame = 0,
-      active = 0
+      until = 0
     let slowFrames = 0
     function measure() {
       box = stage.getBoundingClientRect()
@@ -108,24 +105,28 @@ export default function Hero({
     function track(e: PointerEvent) {
       pointerPosition.current.x = e.clientX
       pointerPosition.current.y = e.clientY
-      active = performance.now()
+      if (press.current.index !== -1 || hover.current !== -1) wake.current()
     }
     function release() {
+      if (press.current.index !== -1) wake.current()
       press.current.index = -1
     }
+    // Sleep until a real interaction. A stationary pointer or focused ball
+    // holds its final pose without requesting animation frames.
+    wake.current = () => {
+      if (reduced || suspended.current) return
+      until = performance.now() + 840
+      if (!frame) {
+        last = performance.now()
+        frame = requestAnimationFrame(animate)
+      }
+    }
     function animate(now: number) {
-      frame = requestAnimationFrame(animate)
+      frame = 0
       if (suspended.current) return
-      const busy =
-        press.current.index !== -1 ||
-        now - active < 600 ||
-        pulse.current.some((start) => now - start < 1350) ||
-        hover.current !== -1 ||
-        linked.current !== -1
-      if (now - last < (busy ? 12 : 65)) return
-      // Ignore idle frames and one-off shader compilation. Keep interaction
-      // responsive on software renderers that cannot sustain even 12 fps.
-      if (ready && busy) {
+      if (now < until) frame = requestAnimationFrame(animate)
+      if (now - last < 11 && frame) return
+      if (ready) {
         slowFrames = now - last > 85 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
         if (slowFrames > 14) {
           onLost()
@@ -139,7 +140,7 @@ export default function Hero({
         const dx = (mouseX - box.left - ball.left) / ball.radius,
           dy = (mouseY - box.top - ball.top) / ball.radius
         const distance = Math.hypot(dx, dy)
-        const strength = Math.max(0, 1 - distance * 0.36)
+        const strength = hover.current === -1 ? 0 : Math.max(0, 1 - distance * 0.36)
         const isOver = hover.current === i || linked.current === i
         const down = press.current.index === i
         const pointer = down
@@ -177,10 +178,8 @@ export default function Hero({
             'rad) scale(' +
             m.scale +
             ')'
-        if (busy || lift > 0.0001) {
-          shadows[i].style.transform = 'scale(' + (1 + lift * 0.7) + ')'
-          shadows[i].style.opacity = String(1 - lift * 2.4)
-        }
+        shadows[i].style.transform = 'scale(' + (1 - lift * 1.4) + ')'
+        shadows[i].style.opacity = String(1 - lift * 2.4)
       })
       draw.current()
     }
@@ -188,11 +187,25 @@ export default function Hero({
     observer.observe(stage)
     anchors.forEach((el) => observer.observe(el))
     measure()
-    if (!reduced) frame = requestAnimationFrame(animate)
+    if (
+      hover.current !== -1 ||
+      linked.current !== -1 ||
+      pulse.current.some((start) => performance.now() - start < 800)
+    )
+      wake.current()
+    else {
+      balls.current.forEach((ball, i) => {
+        ball.motion = rest()
+        images[i].style.transform = ''
+        shadows[i].style.transform = ''
+        shadows[i].style.opacity = ''
+      })
+    }
     window.addEventListener('pointermove', track)
     window.addEventListener('pointerup', release)
     window.addEventListener('pointercancel', release)
     return () => {
+      wake.current = () => {}
       observer.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', track)
@@ -212,25 +225,35 @@ export default function Hero({
             aria-label={'Bounce ball ' + value}
             onPointerEnter={(e) => {
               if (e.pointerType !== 'touch') hover.current = i
+              wake.current()
             }}
-            onPointerLeave={() => (hover.current = -1)}
+            onPointerLeave={() => {
+              hover.current = -1
+              wake.current()
+            }}
             onFocus={(e) => {
               if (e.currentTarget.matches(':focus-visible')) hover.current = i
+              wake.current()
             }}
-            onBlur={() => (hover.current = -1)}
+            onBlur={() => {
+              hover.current = -1
+              wake.current()
+            }}
             onPointerDown={(e) => {
               if (!e.isPrimary) return
               pointerPosition.current = { x: e.clientX, y: e.clientY }
               press.current = { index: i, x: e.clientX, y: e.clientY }
               e.currentTarget.setPointerCapture(e.pointerId)
+              wake.current()
             }}
             onClick={() => {
               pulse.current[i] = performance.now()
+              wake.current()
               bounce()
             }}
           >
             <img
-              src={'/ball-' + value + '.webp'}
+              src={'/ball-' + value + '.svg'}
               alt=""
               fetchPriority={i === 0 ? 'high' : 'auto'}
               draggable={false}

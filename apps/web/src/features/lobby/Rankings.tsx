@@ -28,14 +28,14 @@ export function Rankings({ open }: { open: OpenPanel }) {
     </button>
   )
   return (
-    <section className="standings" aria-label="World Rankings preview">
+    <section className="standings" aria-label="World Rankings sample">
       <div className="rank-title">
         <h2>
           <Globe2 size={21} /> World Rankings
         </h2>
         <div className="rank-links">
           {viewAll}
-          <span>Preview</span>
+          <span>Sample</span>
         </div>
       </div>
       <ol

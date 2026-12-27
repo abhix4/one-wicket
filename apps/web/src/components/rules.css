@@ -1,0 +1,437 @@
+dialog.how-to {
+  width: min(960px, 95vw);
+}
+.how-to .panel {
+  padding: clamp(16px, 3vw, 32px);
+  max-height: min(
+    94dvh,
+    calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 18px)
+  );
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.how-to .close {
+  top: 10px;
+  right: 10px;
+}
+.how-to h2 {
+  font-size: clamp(1.65rem, 3vw, 2.4rem);
+  letter-spacing: -0.04em;
+  margin-bottom: 0.5em;
+  padding-right: 44px;
+}
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(306px, 1fr);
+  gap: clamp(16px, 3vw, 34px);
+  align-items: start;
+}
+.how-to p {
+  line-height: 1.32;
+  margin-top: 0.75em;
+  font-size: 1.015rem;
+}
+.short-rules p:first-child {
+  margin-top: 0;
+}
+.how-to .action {
+  margin: 14px 0 0;
+  line-height: 1.2;
+  min-height: 46px;
+  gap: 7px;
+  font-size: 1.05rem;
+}
+.film {
+  min-width: 0;
+}
+.film video,
+.poster {
+  width: 100%;
+  background: var(--deep);
+  border-radius: 18px;
+  overflow: hidden;
+  aspect-ratio: 16/9;
+  box-shadow: 0 3px var(--deep);
+  max-height: calc(94dvh - 188px);
+}
+.film video {
+  object-fit: contain;
+}
+.film video:fullscreen {
+  max-height: none;
+  border-radius: 0;
+}
+.film[data-cut='portrait'] video {
+  aspect-ratio: 9/16;
+}
+.poster {
+  display: block;
+  position: relative;
+}
+.poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.poster i,
+.poster span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  background: var(--gold);
+  color: var(--deep);
+}
+.poster i {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(44px, 14%, 70px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid;
+  box-shadow: 0 3px;
+}
+.poster:is(:focus-visible, :hover) i {
+  background: var(--cream);
+}
+.poster span {
+  font-size: 0.875rem;
+  font-weight: 730;
+  background: var(--deep);
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+  padding: 1px 8px;
+  border-radius: 7px;
+  right: 3%;
+  bottom: 5%;
+}
+.film-actions,
+.retry-actions {
+  display: flex;
+  gap: 9px;
+  align-items: end;
+}
+.how-to .try-last {
+  color: var(--deep);
+  background: var(--gold);
+  box-shadow: 0 3px var(--deep);
+  font-weight: 775;
+}
+.how-to .try-last:hover {
+  background: #ffda81;
+}
+.toggle-cc {
+  width: 46px;
+  flex: none;
+  height: 46px;
+  border: 2px solid;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+}
+.toggle-cc[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+.transcript summary,
+.rules-back {
+  margin-top: 6px;
+  text-align: center;
+  line-height: 1.25;
+  font-weight: 630;
+  cursor: pointer;
+  padding: 12px 0;
+  min-height: 44px;
+}
+.transcript div {
+  white-space: pre-line;
+  user-select: text;
+  padding: 16px;
+  font-size: 1rem;
+  border-radius: 12px;
+  background: #12352c0c;
+}
+.lesson {
+  margin-top: 12px;
+  border-radius: 18px;
+  padding: 12px;
+  color: var(--cream);
+  background: var(--field);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.lesson > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+.lesson > div:first-child img {
+  width: 32px;
+}
+.lesson output {
+  font-size: 1.25rem;
+  color: var(--gold);
+  font-weight: 800;
+  margin-left: auto;
+}
+.lesson output[data-out='true'] {
+  color: #ffd3b7;
+}
+.lesson-choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(44px, 1fr));
+  gap: 2px;
+}
+.lesson-choices button {
+  padding: 2px;
+  min-height: 44px;
+  border-radius: 50%;
+  position: relative;
+}
+.lesson-choices img {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.lesson-choices button[aria-pressed='true'] {
+  background: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.lesson-choices button:is(:hover, :focus-visible):enabled {
+  background: var(--cream);
+}
+.lesson-choices button:disabled:not([aria-pressed='true']) {
+  opacity: 0.55;
+}
+.how-to:has(.last-ball) {
+  width: min(455px, 95vw);
+}
+.mini-pitch {
+  background: var(--field);
+  color: var(--cream);
+  text-align: center;
+  padding: 18px 12px;
+  border-radius: 18px;
+}
+.mini-pitch > b {
+  font-weight: 660;
+}
+.mini-pitch strong {
+  color: var(--gold);
+  font-size: clamp(3rem, 9svh, 5rem);
+  font-weight: 850;
+  display: block;
+  line-height: 1;
+  margin: 0.1em auto 0.25em;
+}
+.mini-pitch small {
+  color: var(--cream);
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 560;
+  margin-top: 6px;
+}
+.duel {
+  background: #ffdc99;
+  background-image: linear-gradient(
+    90deg,
+    transparent 6%,
+    #fff9e5 6% 7%,
+    transparent 7% 93%,
+    #fff9e5 93% 94%,
+    transparent 94%
+  );
+  border-block: 4px solid var(--cream);
+  color: var(--deep);
+  font-weight: 800;
+  padding: 6px 12% 14px;
+  display: flex;
+  justify-content: space-around;
+}
+.duel img {
+  display: block;
+  margin: 4px auto 0;
+  width: min(21vw, 11svh, 86px);
+  filter: drop-shadow(0 4px #68361042);
+}
+.last-ball[data-phase='LOCKED'] .duel img {
+  animation: roll-picks 0.55s both;
+}
+.last-ball[data-phase='REVEAL'] .duel img {
+  animation: flip-picks 0.2s ease-out both;
+}
+@keyframes roll-picks {
+  20% {
+    transform: translateY(3px) scale(1.02, 0.96);
+  }
+  67% {
+    transform: translateY(-16px) rotate(165deg);
+  }
+  to {
+    transform: rotate(285deg) scaleX(0.1);
+  }
+}
+@keyframes flip-picks {
+  from {
+    transform: scaleX(0.1);
+  }
+  65% {
+    transform: scale(1.08, 0.97);
+  }
+}
+.explanation {
+  text-align: center;
+  padding: 16px 0;
+}
+.explanation h3 {
+  font-size: 1.5rem;
+  font-weight: 820;
+  line-height: 1.1;
+}
+.explanation p {
+  margin-top: 5px;
+}
+.last-ball .lesson-choices {
+  gap: 6px;
+}
+.retry-actions .action {
+  margin: 0;
+  padding-inline: 7px;
+}
+.retry-actions .action:first-child {
+  width: 40%;
+}
+.rules-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px auto 0;
+}
+@media (max-width: 760px) {
+  dialog.how-to {
+    width: min(95vw, 445px);
+  }
+  .guide {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .how-to p {
+    font-size: 0.96rem;
+  }
+}
+@media (max-width: 360px) {
+  .how-to .panel {
+    padding: 14px 12px;
+  }
+  .how-to .close {
+    top: 6px;
+    right: 6px;
+  }
+  .lesson {
+    padding: 8px 6px;
+  }
+  .lesson-choices,
+  .last-ball .lesson-choices {
+    gap: 0;
+  }
+  .how-to .action {
+    padding-inline: 7px;
+    font-size: 1rem;
+  }
+  .how-to p {
+    font-size: 0.9rem;
+  }
+  .mini-pitch {
+    padding-block: 12px;
+  }
+  .explanation {
+    padding: 12px 0;
+  }
+}
+@media (max-height: 650px) and (max-width: 500px) {
+  .how-to .panel {
+    max-height: 96dvh;
+  }
+  .how-to .action,
+  .lesson,
+  .how-to h2 {
+    margin-block: 8px 0;
+  }
+  .how-to h2 {
+    margin-block: 0 10px;
+  }
+  .transcript summary {
+    margin-top: 1px;
+  }
+  .guide {
+    gap: 0;
+  }
+  .short-rules p {
+    margin-top: 0.45em;
+  }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  dialog.how-to {
+    width: 96vw;
+  }
+  .how-to .panel {
+    padding: 12px 16px;
+  }
+  .how-to h2 {
+    font-size: 1.55rem;
+    margin-bottom: 10px;
+  }
+  .how-to .close {
+    top: 4px;
+  }
+  .guide {
+    grid-template-columns: minmax(0, 1fr) minmax(296px, 1fr);
+    gap: 16px;
+  }
+  .film video,
+  .poster {
+    max-height: calc(94dvh - 135px);
+  }
+  .how-to .action {
+    margin-top: 9px;
+  }
+  .how-to p {
+    font-size: 0.92rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .last-ball .duel img {
+    animation: none !important;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .how-to:has(.last-ball) {
+    width: min(95vw, 750px);
+  }
+  .last-ball {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1fr minmax(295px, 1.15fr);
+    gap: 0 18px;
+  }
+  .last-ball h2 {
+    grid-column: 1/-1;
+  }
+  .last-ball .mini-pitch {
+    grid-row: 2/4;
+    padding: 8px;
+  }
+  .last-ball .mini-pitch strong {
+    font-size: 2.1rem;
+    margin-bottom: 8px;
+  }
+  .last-ball .duel img {
+    width: 48px;
+  }
+  .last-ball .lesson-choices {
+    gap: 3px;
+  }
+  .rules-back {
+    margin-top: 0;
+  }
+}

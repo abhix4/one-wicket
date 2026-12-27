@@ -6,6 +6,7 @@ import type { Difficulty } from './bot'
 import type { Match } from './controller'
 import { Picker, Popover } from './Picker'
 import { Pitch } from './Pitch'
+import { Flight } from './Flight'
 import { Toss } from './Toss'
 import { Interval, Result } from './Score'
 import { useMatch } from './useMatch'
@@ -61,10 +62,17 @@ export default function Practice({
 }) {
   const [dialog, show] = useState<'exit' | 'change' | null>(null)
   const reduced = !!useReducedMotion()
-  const match = useMatch(level, reduced, !!dialog, sound.fx)
+  const [hidden, setHidden] = useState(document.hidden)
+  useEffect(() => {
+    const visibility = () => setHidden(document.hidden)
+    document.addEventListener('visibilitychange', visibility)
+    return () => document.removeEventListener('visibilitychange', visibility)
+  }, [])
+  const match = useMatch(level, reduced, !!dialog || hidden, sound.fx)
   return (
     <MatchSurface
       match={match}
+      hidden={hidden}
       dialog={dialog}
       show={show}
       sound={sound}
@@ -87,6 +95,7 @@ function rivalMood({ game, ready }: Match): Mood {
 
 export function MatchSurface({
   match,
+  hidden = false,
   dialog,
   show,
   sound,
@@ -94,6 +103,7 @@ export function MatchSurface({
   change,
 }: {
   match: Match
+  hidden?: boolean
   dialog: 'exit' | 'change' | null
   show: (value: 'exit' | 'change' | null) => void
   sound: Sound
@@ -103,7 +113,7 @@ export function MatchSurface({
   const reduced = !!useReducedMotion()
   const bot = match.rival
   const network = match.mode !== 'PRACTICE'
-  const pause = network ? match.frozen : !!dialog
+  const pause = network ? match.frozen : !!dialog || hidden
   const { phase, innings } = match.game
   const current = innings.at(-1)
   const live = ['LOCKED', 'PICK', 'REVEAL', 'RESULT'].includes(phase)
@@ -207,7 +217,7 @@ export function MatchSurface({
         transition={{ duration: 0.28 }}
       >
         {live ? (
-          <Pitch match={match} sound={sound} reduced={reduced} paused={pause} />
+          <Pitch match={match} sound={sound} />
         ) : phase === 'CALL' || phase === 'ROLE' ? (
           <Toss match={match} />
         ) : complete ? (
@@ -215,6 +225,8 @@ export function MatchSurface({
         ) : (
           <Interval match={match} />
         )}
+        {/* Keep the same demand canvas through toss, both innings and rematches. */}
+        <Flight match={match} reduced={reduced} paused={pause} />
       </motion.main>
       {dialog === 'change' && match.mode === 'PRACTICE' ? (
         <Picker
