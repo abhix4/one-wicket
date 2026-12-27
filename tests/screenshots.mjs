@@ -48,7 +48,7 @@ try {
       animations: 'disabled',
     })
     if (process.argv.includes('--dialogs')) {
-      for (const control of ['.ranked', '.view-all', '.guest', '.rules']) {
+      for (const control of ['.guest', '.rules']) {
         if (control === '.rules')
           await page.getByRole('button', { name: 'How to play', exact: true }).click()
         else await page.locator(control).click()

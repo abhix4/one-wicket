@@ -1,9 +1,11 @@
+import type { Format } from '@one-wicket/game-engine'
+import { SetupDialog } from '../setup/Setup'
 import { Mascot, type Mood } from '../../assets/mascots'
 import { useEffect, useState } from 'react'
-import { motion, useReducedMotion } from 'motion/react'
+import { m as motion, useReducedMotion } from 'motion/react'
 import { Check, LogOut, Volume2, VolumeX } from 'lucide-react'
 import type { Difficulty } from './bot'
-import type { Match } from './controller'
+import { wonResult, type Match } from './controller'
 import { Picker, Popover } from './Picker'
 import { Pitch } from './Pitch'
 import { Flight } from './Flight'
@@ -53,10 +55,12 @@ function TurnClock({ match }: { match: Exclude<Match, { mode: 'PRACTICE' }> }) {
 
 export default function Practice({
   level,
+  format,
   sound,
   home,
 }: {
   level: Difficulty
+  format: Format
   sound: Sound
   home: () => void
 }) {
@@ -68,21 +72,35 @@ export default function Practice({
     document.addEventListener('visibilitychange', visibility)
     return () => document.removeEventListener('visibilitychange', visibility)
   }, [])
-  const match = useMatch(level, reduced, !!dialog || hidden, sound.fx)
+  const [setting, setup] = useState(false)
+  const match = useMatch(level, reduced, !!dialog || hidden, sound.fx, format, () => setup(true))
   return (
-    <MatchSurface
-      match={match}
-      hidden={hidden}
-      dialog={dialog}
-      show={show}
-      sound={sound}
-      home={home}
-      change={() => show('change')}
-    />
+    <>
+      {setting && (
+        <SetupDialog
+          format={match.series.format}
+          change={(f) => match.reset(match.level, f)}
+          close={() => setup(false)}
+        />
+      )}
+      <MatchSurface
+        match={match}
+        hidden={hidden}
+        dialog={dialog}
+        show={show}
+        sound={sound}
+        home={home}
+        change={() => show('change')}
+      />
+    </>
   )
 }
-function rivalMood({ game, ready }: Match): Mood {
-  if (game.phase === 'COMPLETE' && game.winner === 1) return 'cheer'
+function rivalMood(match: Match): Mood {
+  const { game, ready, series } = match
+  if (game.phase === 'COMPLETE') {
+    const me = match.mode === 'PRACTICE' ? 0 : match.state.seat
+    return wonResult(game, series, me) ? 'idle' : 'cheer'
+  }
   if (game.phase === 'PICK' || game.phase === 'LOCKED') return ready ? 'ready' : 'thinking'
   if (game.phase === 'RESULT') {
     const innings = game.innings.at(-1)
@@ -118,15 +136,16 @@ export function MatchSurface({
   const current = innings.at(-1)
   const live = ['LOCKED', 'PICK', 'REVEAL', 'RESULT'].includes(phase)
   const complete = phase === 'COMPLETE'
+  const unfinished = match.series.format.matches > 1 && match.series.winner === null
   function exit() {
-    if (complete) home()
+    if (complete && !unfinished) home()
     else show('exit')
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (!dialog && e.key === 'Escape' && !e.repeat) {
+      if (!dialog && !document.querySelector('dialog[open]') && e.key === 'Escape' && !e.repeat) {
         e.preventDefault()
-        if (complete) home()
+        if (complete && !unfinished) home()
         else show('exit')
       }
     }
@@ -135,12 +154,12 @@ export function MatchSurface({
       e.returnValue = true
     }
     window.addEventListener('keydown', key)
-    if (!network && !complete) window.addEventListener('beforeunload', confirm)
+    if (!network && (!complete || unfinished)) window.addEventListener('beforeunload', confirm)
     return () => {
       window.removeEventListener('keydown', key)
       window.removeEventListener('beforeunload', confirm)
     }
-  }, [dialog, complete, home, network])
+  }, [dialog, complete, home, network, unfinished])
   return (
     <div
       className="lobby game"
@@ -221,7 +240,7 @@ export function MatchSurface({
         ) : phase === 'CALL' || phase === 'ROLE' ? (
           <Toss match={match} />
         ) : complete ? (
-          <Result match={match} change={change} home={home} />
+          <Result match={match} change={change} home={exit} />
         ) : (
           <Interval match={match} />
         )}
@@ -230,25 +249,33 @@ export function MatchSurface({
       </motion.main>
       {dialog === 'change' && match.mode === 'PRACTICE' ? (
         <Picker
-          play={(difficulty) => {
-            match.reset(difficulty)
+          initial={match.series.format}
+          play={(difficulty, f) => {
+            match.reset(difficulty, f)
             show(null)
           }}
           close={() => show(null)}
         />
       ) : dialog === 'exit' ? (
-        <Popover title="Leave this match?" close={() => show(null)}>
-          <h2>Leave this match?</h2>
+        <Popover
+          title={unfinished ? 'Leave this series?' : 'Leave this match?'}
+          close={() => show(null)}
+        >
+          <h2>{unfinished ? 'Leave this series?' : 'Leave this match?'}</h2>
           <p>
-            {network
-              ? 'Leaving now forfeits this match. The timer keeps running.'
-              : 'Your current practice match will end.'}
+            {unfinished
+              ? network
+                ? 'Leaving now concedes the entire series. Completed scores will be kept.'
+                : 'Leaving ends this practice series.'
+              : network
+                ? 'Leaving now forfeits this match. The timer keeps running.'
+                : 'Your current practice match will end.'}
           </p>
           <button className="action" onClick={() => show(null)}>
             Keep playing
           </button>
           <button className="leave" onClick={home}>
-            Leave match
+            {unfinished ? (network ? 'Concede series' : 'Leave series') : 'Leave match'}
           </button>
         </Popover>
       ) : null}

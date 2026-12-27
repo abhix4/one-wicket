@@ -1,3 +1,4 @@
+import { ballIcon } from '../../assets/ballIcon'
 import { lazy, Suspense, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { SceneBoundary, supported } from '../../scenes/Hero'
 import { poseAt, type Layout } from './flightPath'
@@ -181,8 +182,8 @@ export function Flight({
       ))}
       {seats.map((j) => (
         <div key={j} className="moving-ball">
-          <img src="/pick-0.svg" alt="" />
-          <img src={'/pick-' + (j ? opponent : player) + '.svg'} alt="" />
+          <img src={ballIcon(0)} alt="" />
+          <img src={ballIcon(j ? opponent : player)} alt="" />
         </div>
       ))}
       {use3d && (

@@ -1,3 +1,4 @@
+import { ballIcon } from '../assets/ballIcon'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ArrowLeft, ArrowRight, Captions, Play, RotateCcw } from 'lucide-react'
 import { balls, lastBall, resolve, transition, type Ball } from '@one-wicket/game-engine'
@@ -47,7 +48,7 @@ function Choices({
           onClick={() => pick(n)}
           aria-label={example ? String(n) : 'Pick ' + n}
         >
-          <img alt="" draggable="false" src={'/pick-' + n + '.svg'} />
+          <img alt="" draggable="false" src={ballIcon(n)} />
           <span className="sr-only">{n}</span>
         </button>
       ))}
@@ -61,7 +62,7 @@ function Example() {
   return (
     <div className="lesson">
       <div>
-        Try a shot against <img src="/pick-3.svg" alt="3" />
+        Try a shot against <img src={ballIcon(3)} alt="3" />
         <output data-out={wicket}>{wicket ? 'Out!' : runs === 1 ? '1 run' : runs + ' runs'}</output>
       </div>
       <Choices example selected={shot} pick={choose} />
@@ -137,7 +138,7 @@ function LastBall({ sound, practice }: Pick<Guide, 'sound' | 'practice'>) {
             <span key={label}>
               {label}
               <img
-                src={'/pick-' + (visible ? picks[i] : 0) + '.svg'}
+                src={ballIcon(visible ? picks[i] : 0)}
                 alt={visible ? String(picks[i]) : 'Hidden'}
               />
             </span>
@@ -373,8 +374,12 @@ export default function Rules({ close, sound, practice }: Guide) {
           </p>
           <Example />
           <p>
-            <b>Chase the score.</b> Each side gets six balls or one wicket. Beat the first score to
-            win.
+            <b>Chase the score.</b> Quick play gives each side one over. Every over has six balls.
+            One wicket ends your innings. Beat the first score to win.
+          </p>
+          <p>
+            <b>Match setup.</b> Choose 1–20 overs. Play a single match or a series of 3, 5 or 7.
+            Best of ends at a majority. Play all finishes every match. Most wins takes the series.
           </p>
           <p>
             <b>Sudden death.</b> Tied? The chaser bats first. Play one ball each until someone

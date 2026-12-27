@@ -5,7 +5,7 @@ import { Stumps } from '../../apps/web/src/features/practice/Pitch'
 import { Mascot } from '../../apps/web/src/assets/mascots'
 import { poseAt } from '../../apps/web/src/features/practice/flightPath'
 import { recording } from './fixture'
-import { cuts, randomStream, duration, fps, rate } from './cues.mjs'
+import { cuts, randomStream, duration, fps, rate, rewind } from './cues.mjs'
 export { soundtrack } from './cues.mjs'
 
 const match = recording()
@@ -448,7 +448,7 @@ function tabs(a, b, y, age, selected) {
         box(0, 0, 350, 113, 40, lit ? gold : cream, ink, 6)
         text(label, 0, 0, 68, ink, 780)
         if (lit) {
-          rays(153, -57, 0.82 * pop(progress(age, 0, 0.24)))
+          rays(i ? 153 : -153, -57, 0.82 * pop(progress(age, 0, 0.24)), i ? 0 : -1.78)
           underline(0, 89, 247, progress(age, 0, 0.32))
         }
       },
@@ -468,43 +468,120 @@ function pads(labels, symbol = 'vs', pending = true) {
   }
   if (pending) text(symbol, X, Y, 68, '#7c4b2a', 830, 0.1)
 }
+// Keep the top of a rising ball below the player’s name on both pitches.
+function entryLift(p) {
+  return arc(p) * (P ? 50 : 29)
+}
+// Two beats on the setup sheet. The highlight and the following toss share
+// the same Quick play format from the engine.
+function setupInsert(t) {
+  const age = t - rewind.setup
+  const { matches, overs } = match.format
+  title('Match setup', P ? 268 : 127, P ? 122 : 116, age + 0.15)
+  title('Single or series · Choose your overs', P ? 444 : 262, P ? 61 : 66, age, gold, false)
+  const row = (label, values, current, at, second) => {
+    const col = (P ? 826 : 860) / values.length
+    const y = (second ? 1 : -1) * (P ? 143 : 84)
+    text(label, P ? 0 : -450, P ? y - 80 : y, P ? 56 : 57, ink, 760)
+    for (const [j, n] of values.entries()) {
+      const active = n === current && t >= at
+      const x = (P ? 0 : 176) + (j - (values.length - 1) / 2) * col
+      group(
+        x,
+        P ? y + 42 : y,
+        () => {
+          box(0, 6, col - 17, 104, 26, ink)
+          box(
+            0,
+            0,
+            col - 17,
+            104,
+            26,
+            active ? gold : '#fffdf5',
+            active ? ink : '#95b8a9',
+            active ? 6 : 3,
+          )
+          text(n === 1 && !second ? 'Single' : n, 0, 0, P ? 56 : 57, ink)
+        },
+        active ? 1 + 0.11 * arc(progress(t, at, 0.26)) : 1,
+      )
+    }
+  }
+  group(
+    X,
+    P ? 872 : 514,
+    () => {
+      const w = P ? 942 : 1328,
+        h = P ? 595 : 375
+      box(0, 11, w, h, 55, ink)
+      box(0, 0, w, h, 55, cream, ink, 8)
+      row('Matches', [1, 3, 5, 7], matches, rewind.single, false)
+      row('Overs each', [1, 2, 3, 5, 10, 20], overs[0], rewind.over, true)
+    },
+    0.94 + 0.06 * pop(progress(age, 0, 0.25)),
+  )
+  const p = ease(progress(t, rewind.quick - 0.26, 0.45))
+  const y = P ? 1370 : 814
+  const x = mix(-110, X - (P ? 358 : 428), p)
+  ball(overs[0], x, y, P ? 134 : 128, (p - 1) * 4.1, arc(p) * 34)
+  if (t >= rewind.quick) {
+    group(
+      X + (P ? 75 : 58),
+      y,
+      () => {
+        text('Quick play · 1 over each', 0, 0, P ? 67 : 78, cream, 840, 0.07, P ? 703 : 837, true)
+        rays(P ? 345 : 404, -33, 0.69)
+      },
+      pop(progress(t, rewind.quick, 0.24)),
+    )
+  }
+}
 function toss(t) {
-  const odd = t >= 3.87,
-    revealed = t >= 4.79,
-    pick = t >= 6.27
+  const revealed = t >= rewind.sum,
+    pick = t >= rewind.role
   const { reveal, result } = match.toss
   pitch()
-  pads(['You', 'Mira'], '+', t < 4.58)
-  if (t >= 4.58) text('+', X, Y, 86, '#7c4b2a')
-  if (!revealed) title(odd ? 'You call odd.' : 'The toss', P ? 331 : 124, 108, t - 3)
+  pads(['You', 'Mira'], '+', t < rewind.flip)
+  if (t >= rewind.flip) text('+', X, Y, 86, '#7c4b2a')
+  if (!revealed) title('You call odd.', P ? 331 : 124, 108, t - rewind.toss)
   else {
     const [a, b] = reveal.picks
     title(
       a + ' + ' + b + ' = ' + result.toss.sum,
       P ? 253 : 121,
       P ? 165 : 119,
-      t - 4.79,
+      t - rewind.sum,
       cream,
       false,
     )
-    if (P) title('Odd wins!', 461, 85, t - 4.79, gold, false)
+    if (P) title('Odd wins!', 461, 85, t - rewind.sum, gold, false)
   }
-  if (t >= 4.22) {
-    const p = progress(t, 4.22, 0.35)
+  if (t >= rewind.flip - 0.35) {
+    const p = progress(t, rewind.flip - 0.35, 0.35)
     for (const j of [0, 1]) {
-      const b = poseAt(reveal, j, layout, (t - 4.58) * 1000, 0, false)
-      ball(reveal.picks[j], b.x, b.y, b.size * pop(p), b.spin, b.lift + arc(p) * 77, 0, b.flip)
+      const b = poseAt(reveal, j, layout, (t - rewind.flip) * 1000, 0, false)
+      ball(
+        reveal.picks[j],
+        b.x,
+        b.y,
+        b.size * ease(p),
+        b.spin,
+        b.lift + entryLift(p),
+        b.squash,
+        b.flip,
+      )
     }
   }
-  if (revealed && !pick) title('You win the toss!', P ? 1372 : 794, P ? 96 : 103, t - 4.79, gold)
+  if (revealed && !pick)
+    title('You win the toss!', P ? 1372 : 794, P ? 96 : 103, t - rewind.sum, gold)
   else {
-    const label = pick ? 'Pick bat or bowl.' : 'Call odd or even.'
-    title(label, P ? 1242 : 721, P ? 78 : 65, t - (pick ? 6.27 : 3), cream, false)
+    const label = pick ? 'Pick bat or bowl.' : 'The toss'
+    title(label, P ? 1242 : 721, P ? 78 : 65, t - (pick ? rewind.role : rewind.toss), cream, false)
     tabs(
       pick ? 'Bat' : 'Odd',
       pick ? 'Bowl' : 'Even',
       P ? 1456 : 838,
-      t - (pick ? 7.15 : 3.87),
+      t - (pick ? rewind.bowl : rewind.call),
       pick ? 1 : 0,
     )
   }
@@ -541,7 +618,7 @@ function rack(chosen, age, heading) {
 }
 
 function lock(n, x, y, size, spin, p, squeeze) {
-  ball(n, x, y, size, spin, 66 * arc(p), 0.06 * squeeze, n ? pi * p : 0)
+  ball(n, x, y, size, spin, entryLift(p), 0.06 * squeeze, n ? pi * p : 0)
   if (p === 1) {
     ctx.beginPath()
     ctx.arc(x + 13, y - 16, 22, pi, pi * 2)
@@ -569,14 +646,14 @@ function choose(j, t, picks) {
   for (const [seat, to] of layout.pads.entries()) {
     const start = times[seat]
     if (t < start) continue
-    const from = seat ? { x: to.x + 118, y: Y - 178, size: D * 0.65 } : button(n)
+    const from = seat ? { x: to.x + 85, y: Y + 92, size: D * 0.65 } : button(n)
     const v = progress(t, start, 0.4)
     const p = ease(v)
     lock(
       seat ? 0 : n,
       mix(from.x, to.x, p),
       mix(from.y, to.y, p),
-      mix(from.size, D, p),
+      mix(from.size, D, p) * (seat ? ease(progress(v, 0, 0.36)) : 1),
       arc(v) * (seat ? -2 : 2),
       v,
       arc(progress(t, cuts[j][1] - 0.2, 0.2)),
@@ -762,7 +839,7 @@ function interval(t) {
   const target = lastBall.target
   const p = progress(t, 21, 0.46)
   title(
-    t < 23 ? 'Change ends.' : 'One wicket.',
+    t < 23 ? 'Change ends.' : 'One over here.',
     P ? 315 : 134,
     P ? 132 : 117,
     t < 23 ? age : t - 23,
@@ -853,7 +930,8 @@ function end(t) {
 
 export function draw(t, poster) {
   ctx.drawImage(background, 0, 0)
-  if (t < 3) opener(t)
+  if (t < rewind.setup) opener(t)
+  else if (t < rewind.toss) setupInsert(t)
   else if (t < 8) toss(t)
   else if (t >= 21 && t < 27) interval(t)
   else if (t >= 32.7 && t < 34) opener(1.22 + (t - 32.7))
@@ -863,9 +941,9 @@ export function draw(t, poster) {
       cuts.findLastIndex(([start]) => t >= start),
       t,
     )
-  // A single close rolling seam carries the cut back to the toss.
-  if (t >= 2.74 && t < 3.26) {
-    const p = progress(t, 2.74, 0.52)
+  // A single close rolling seam carries the cut back to the match setup.
+  if (Math.abs(t - rewind.setup) < 0.26) {
+    const p = progress(t, rewind.setup - 0.26, 0.52)
     ball(0, mix(2.18 * W, -1.18 * W, p), H * 0.5, 2440, -3.75 * p)
   }
   return canvas.toDataURL(poster ? 'image/webp' : 'image/png', 0.94).split(',')[1]

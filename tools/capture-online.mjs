@@ -56,7 +56,7 @@ try {
   await a.click('Create room')
   await a.page.locator('.invite-code').waitFor()
   await b.page.goto(a.page.url())
-  await b.page.locator('.join-code').waitFor()
+  await b.page.getByRole('button', { name: 'Accept & play' }).waitFor()
   await shots('02-invite')
   await b.click('Close')
   await a.click('Leave room')

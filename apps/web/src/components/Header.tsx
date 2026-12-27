@@ -1,16 +1,7 @@
 import { useStore } from 'zustand'
 import { online } from '../features/multiplayer/client'
 import { Mascot } from '../assets/mascots'
-import {
-  ChartNoAxesColumn,
-  ChevronDown,
-  CircleHelp,
-  Menu,
-  Play,
-  Volume2,
-  VolumeX,
-} from 'lucide-react'
-import { previewProfile } from '../features/lobby/fixtures'
+import { ChevronDown, CircleHelp, Menu, Play, Volume2, VolumeX } from 'lucide-react'
 import type { OpenPanel } from '../features/lobby/modes'
 
 export function Header({
@@ -35,10 +26,6 @@ export function Header({
             <Play size={15} fill="currentColor" />
             Play
           </a>
-          <button onClick={() => open('rankings')}>
-            <ChartNoAxesColumn size={19} strokeWidth={3} />
-            Rankings
-          </button>
           <button onClick={() => open('rules')}>
             <CircleHelp size={18} strokeWidth={2.3} />
             How to play
@@ -60,7 +47,7 @@ export function Header({
             <span className="avatar">
               <Mascot character={guest?.avatar ?? 'player'} />
             </span>
-            <span className="guest-name">{guest?.name ?? previewProfile.name}</span>
+            <span className="guest-name">{guest?.name ?? 'Guest'}</span>
             <ChevronDown size={16} />
           </button>
           <button className="hamburger" aria-label="Open menu" onClick={() => open('menu')}>

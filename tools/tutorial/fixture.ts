@@ -1,4 +1,10 @@
-import { reset, transition, type Game, type Pair } from '../../packages/game-engine/src/index'
+import {
+  quickPlay,
+  reset,
+  transition,
+  type Game,
+  type Pair,
+} from '../../packages/game-engine/src/index'
 
 // Script pairs are [batter, bowler]. The engine keeps seats fixed at [you, Mira].
 const first: Pair[] = [
@@ -17,7 +23,10 @@ const second: Pair[] = [
 ]
 
 export function recording() {
-  let game = transition(reset(), { type: 'call', call: 'Odd' })
+  const format = quickPlay()
+  if (format.matches !== 1 || format.overs[0] !== 1)
+    throw new Error('Four to win needs a single one-over match')
+  let game = transition(reset(format.overs[0]), { type: 'call', call: 'Odd' })
   const next = () => transition(game, { type: 'advance' })
   function delivery([bat, bowl]: Pair) {
     const pick = game
@@ -46,5 +55,5 @@ export function recording() {
   const interval = game
   game = next()
   const chase = second.map(delivery)
-  return { toss, mira, interval, chase, final: game }
+  return { format, toss, mira, interval, chase, final: game }
 }

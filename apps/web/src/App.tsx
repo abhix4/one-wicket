@@ -1,3 +1,4 @@
+import { quickPlay, type Format } from '@one-wicket/game-engine'
 import { useStore } from 'zustand'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { online, startOnline, monitor } from './features/multiplayer/client'
@@ -10,8 +11,7 @@ import { MotionConfig } from 'motion/react'
 import { Header } from './components/Header'
 import Panel from './components/Panel'
 import { Choices } from './features/lobby/Choices'
-import { Rankings } from './features/lobby/Rankings'
-import type { Panel as PanelId } from './features/lobby/modes'
+import type { Destination, Panel as PanelId } from './features/lobby/modes'
 import { useSound } from './lib/sound'
 import Hero from './scenes/Hero'
 
@@ -20,19 +20,26 @@ const Online = lazy(async () => ({
 }))
 
 export default function App() {
+  const [casual, setCasual] = useState(quickPlay)
+  const [practiceFormat, setPracticeFormat] = useState(quickPlay)
   const [panel, setPanel] = useState<PanelId | null>(null)
   const screen = useStore(online, (s) => s.screen)
   useEffect(monitor, [])
-  function open(panel: PanelId | null) {
+  function open(panel: Destination | null) {
     if (panel === 'casual' || panel === 'friend') {
       setPanel(null)
-      void startOnline(panel === 'casual' ? 'queue' : 'friend')
+      void startOnline(
+        panel === 'casual' ? 'queue' : 'friend',
+        '',
+        panel === 'casual' ? casual : quickPlay(),
+      )
     } else setPanel(panel)
   }
   const [preview, highlight] = useState(-1)
   const sound = useSound()
   const [level, play] = useState<Difficulty | null>(null)
-  function start(level: Difficulty) {
+  function start(level: Difficulty, format: Format) {
+    setPracticeFormat(format)
     open(null)
     play(level)
   }
@@ -46,14 +53,14 @@ export default function App() {
             </div>
           }
         >
-          <Online sound={sound} practice={() => open('practice')} />
+          <Online setCasual={setCasual} sound={sound} practice={() => open('practice')} />
         </Suspense>
       </MotionConfig>
     )
   if (level)
     return (
       <MotionConfig reducedMotion="user">
-        <Practice level={level} sound={sound} home={() => play(null)} />
+        <Practice format={practiceFormat} level={level} sound={sound} home={() => play(null)} />
       </MotionConfig>
     )
   return (
@@ -71,10 +78,9 @@ export default function App() {
         <main>
           <section className="stage" aria-label="Play hand cricket">
             <Stadium />
-            <Choices open={open} preview={highlight} />
+            <Choices format={casual} setFormat={setCasual} open={open} preview={highlight} />
             <Hero paused={panel !== null} preview={preview} bounce={sound.bounce} />
           </section>
-          <Rankings open={open} />
         </main>
         <footer>
           <span>© {new Date().getFullYear()} One Wicket</span>

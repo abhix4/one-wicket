@@ -1,120 +1,11 @@
-import { it, expect, afterEach } from 'vitest'
+import { it, expect } from 'vitest'
 import { env, exports } from 'cloudflare:workers'
-import {
-  reset,
-  runInDurableObject,
-  runDurableObjectAlarm,
-  evictDurableObject,
-} from 'cloudflare:test'
-import {
-  serverEvent,
-  type ServerEvent,
-  type ClientEvent,
-  type Snapshot,
-  type Player,
-} from '@one-wicket/shared'
-import { directory, roomFor, type Bindings } from '../src/common'
+import { runInDurableObject, runDurableObjectAlarm, evictDurableObject } from 'cloudflare:test'
+import type { ServerEvent } from '@one-wicket/shared'
+import { directory, roomFor } from '../src/common'
 import type { Room } from '../src/state'
-declare global {
-  namespace Cloudflare {
-    interface Env extends Bindings {}
-    interface GlobalProps {
-      mainModule: typeof import('../src/index')
-    }
-  }
-}
-const sockets: WebSocket[] = []
-afterEach(async () => {
-  for (const s of sockets.splice(0)) s.close()
-  await reset()
-})
-const origin = 'https://onewicket.test'
-function api(path: string, cookie = '', method = 'POST', data?: unknown) {
-  return exports.default.fetch(origin + '/api/' + path, {
-    method,
-    headers: { cookie, origin, 'content-type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-}
-async function guest() {
-  const res = await api('guest')
-  expect(res.status).toBe(200)
-  const cookie = res.headers.get('set-cookie')!.split(';')[0]
-  const { player } = await res.json<{ player: Player }>()
-  const post = async (path: string) =>
-    (await api(path, cookie)).json<{ code: string; error?: string }>()
-  return { cookie, player, post, connect: (channel: string) => connect(channel, cookie) }
-}
-async function connect(channel: string, cookie: string) {
-  const res = await exports.default.fetch(origin + '/api/ws/' + channel, {
-    headers: { origin, Upgrade: 'websocket', cookie },
-  })
-  const ws = res.webSocket!
-  expect(res.status).toBe(101)
-  sockets.push(ws)
-  const messages: ServerEvent[] = []
-  ws.addEventListener('message', (e) => {
-    messages.push(serverEvent.parse(JSON.parse(String(e.data))))
-  })
-  ws.accept()
-  async function receive(type: ServerEvent['type']) {
-    for (let i = 0; i < 150; i++) {
-      const msg = messages.shift()
-      if (msg?.type === type) return msg
-      if (!msg) await new Promise((resolve) => setTimeout(resolve, 10))
-    }
-    throw new Error('Missing ' + type)
-  }
-  async function state(type: ServerEvent['type']) {
-    const msg = await receive(type)
-    if (!('state' in msg)) throw Error(type)
-    return msg.state
-  }
-  function send(type: ClientEvent['type'], m?: Snapshot, body: object = {}) {
-    const data = {
-      type,
-      actionId: crypto.randomUUID(),
-      ...(m ? { matchId: m.matchId } : {}),
-      ...body,
-    }
-    ws.send(JSON.stringify(data))
-    return data
-  }
-  await receive('CONNECTED')
-  return { ws, send, receive, state, messages }
-}
-async function due(
-  code: string,
-  change: (r: Room) => void = (r) => {
-    r.deadline = Date.now() - 1
-  },
-) {
-  const stub = roomFor(env, code)
-  await runInDurableObject(stub, (_o, ctx) => {
-    const r = ctx.storage.kv.get<Room>('match')!
-    change(r)
-    ctx.storage.kv.put('match', r)
-  })
-  await runDurableObjectAlarm(stub)
-}
-async function pair() {
-  const host = await guest(),
-    visitor = await guest()
-  const { code } = await host.post('rooms')
-  expect(code).toHaveLength(8)
-  const a = await host.connect(code)
-  const r = await a.state('PLAYER_JOINED')
-  a.send('PLAYER_READY', r)
-  await a.state('PLAYER_READY')
-  expect(await visitor.post('rooms/' + code + '/join')).toEqual({ code })
-  const b = await visitor.connect(code)
-  b.send('PLAYER_READY', await b.state('PLAYER_JOINED'))
-  await b.state('MATCH_STARTING')
-  await due(code)
-  const opening = await a.state('TOSS_STARTED')
-  expect(opening.game).toEqual((await b.state('TOSS_STARTED')).game)
-  return { host, visitor, code, a, b, opening }
-}
+import { api, guest, pair, due, origin, sockets } from './harness'
+
 it('protects locked picks across hibernation, reconnect and duplicate actions', async () => {
   const { a, b, code, visitor, opening } = await pair()
   a.send('CHOOSE_ODD_EVEN', opening, { call: 'Even' })
@@ -424,6 +315,9 @@ it('synchronizes wickets, a tied chase, sudden death, victory and a new match ID
   const result = await a.state('MATCH_ENDED')
   expect(result.game.winner).toBe(0)
   expect(result.game.innings.map((i) => i.score)).toEqual([0, 0, 3, 6])
+  expect(result.series.wins).toEqual([1, 0])
+  expect(result.series.cards).toHaveLength(1)
+  expect(result.series.cards[0].innings.map((i) => i.score)).toEqual([0, 0, 3, 6])
   expect((await b.state('MATCH_ENDED')).game).toEqual(result.game)
   a.send('REQUEST_REMATCH', result)
   await b.state('REMATCH_REQUESTED')
@@ -545,4 +439,5 @@ it('cancels on two explicit departures and ignores late leave requests', async (
   const state = await runInDurableObject(room, (_i, ctx) => ctx.storage.kv.get<Room>('match'))
   expect(state?.status).toBe('CLOSED')
   expect(state?.game.winner).toBeUndefined()
+  expect(state?.series.winner).toBeNull()
 })

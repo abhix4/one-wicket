@@ -1,3 +1,4 @@
+import { newId, quickPlay, type Format } from '@one-wicket/game-engine'
 import { createStore } from 'zustand/vanilla'
 import type { Profile, Player, Problem, Snapshot, Intent, ClientEvent } from '@one-wicket/shared'
 
@@ -13,6 +14,8 @@ type Status =
   | 'ERROR'
 type Destination = 'queue' | 'create' | 'friend' | 'invite' | 'room'
 type State = {
+  format: Format
+  inviteId?: string
   status: Status
   screen: Destination | null
   player?: Player
@@ -27,6 +30,8 @@ type State = {
 }
 const initial: State = {
   status: 'DISCONNECTED',
+  format: quickPlay(),
+  inviteId: undefined,
   screen: null,
   code: '',
   since: 0,
@@ -48,9 +53,13 @@ function problem(e: unknown): Problem {
     ? (e as Problem)
     : 'UNAVAILABLE'
 }
-async function request<T>(path: string, body?: Profile): Promise<T> {
+async function request<T>(
+  path: string,
+  body?: Profile | { format: Format } | { seriesId: string },
+  method = 'POST',
+): Promise<T> {
   const res = await fetch(new URL('/api/' + path, apiOrigin), {
-    method: body ? 'PUT' : 'POST',
+    method,
     credentials: 'include',
     body: body && JSON.stringify(body),
     headers: body ? { 'content-type': 'application/json' } : undefined,
@@ -77,22 +86,8 @@ export function guest() {
   return guestRequest
 }
 export async function edit(profile: Profile) {
-  const { player } = await request<{ player: Player }>('guest', profile)
+  const { player } = await request<{ player: Player }>('guest', profile, 'PUT')
   set({ player })
-}
-// Random UUIDs also work on a local HTTP LAN origin without crypto.randomUUID.
-function id() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 15) | 64
-  bytes[8] = (bytes[8] & 63) | 128
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join('-')
 }
 let ws: WebSocket | undefined
 let epoch = 0,
@@ -124,7 +119,9 @@ function fail(reason: unknown) {
 }
 export function send(intent: Intent) {
   if (ws?.readyState !== WebSocket.OPEN) return
-  const actionId = id()
+  const actionId = newId()
+  if ('matchId' in intent)
+    intent = { ...intent, seriesId: intent.seriesId ?? state().room?.series.id }
   if (intent.type === 'REQUEST_STATE_SYNC') sync = { actionId, at: Date.now() }
   if (intent.type === 'SELECT_NUMBER') {
     // Guard both the pointer and the key handler synchronously, before React paints.
@@ -135,7 +132,7 @@ export function send(intent: Intent) {
 }
 function resumeSearch() {
   history.replaceState(null, '', '/')
-  void startOnline('queue')
+  void startOnline('queue', '', state().format)
 }
 function showRoom(r: Snapshot) {
   const { selection, room, status, assigning } = state()
@@ -161,6 +158,7 @@ function showRoom(r: Snapshot) {
     ws.send(JSON.stringify(selection))
   set({
     room: r,
+    format: r.series.format,
     assigning: r.mode === 'CASUAL' && r.status === 'WAITING',
     lostAt: undefined,
     selection: outstanding ? selection : undefined,
@@ -197,7 +195,8 @@ function display(r: Snapshot, at: number) {
       if (pending === r) showRoom(r)
     }, wait)
   else showRoom(r)
-  if (r.status === 'WAITING' && !r.ready[r.seat]) send({ type: 'PLAYER_READY', matchId: r.matchId })
+  if (r.status === 'WAITING' && !r.ready[r.seat])
+    send({ type: 'PLAYER_READY', matchId: r.matchId, seriesId: r.series.id })
 }
 function retry() {
   if (state().status === 'ERROR' || !state().screen) return
@@ -260,7 +259,7 @@ function connect(channel: string) {
         return fail(msg.error)
       case 'CONNECTED':
         set({ offset: msg.serverTime - (Date.now() + started) / 2 })
-        if (channel === 'queue') send({ type: 'JOIN_QUEUE' })
+        if (channel === 'queue') send({ type: 'JOIN_QUEUE', format: state().format })
         else {
           send({ type: 'JOIN_ROOM' })
           send({ type: 'REQUEST_STATE_SYNC' })
@@ -295,12 +294,28 @@ function enter(code: string) {
   set({ screen: 'room', code, status: 'CONNECTING', assigning: state().screen === 'queue' })
   connect(code)
 }
-export async function startOnline(screen: Destination, code = '') {
+export async function startOnline(
+  screen: Destination,
+  code = '',
+  format: Format = quickPlay(),
+  inviteId?: string,
+) {
   const attempt = ++epoch
   if (screen === 'friend') history.replaceState(null, '', '/')
+  if (screen === 'invite' && /^[A-HJ-NP-Z2-9]{8}$/.test(code))
+    history.replaceState(null, '', '/room/' + code)
   retries = 0
   clearSocket()
-  set({ ...initial, screen, code, room: undefined, error: undefined, status: 'CONNECTING' })
+  set({
+    ...initial,
+    screen,
+    code,
+    format,
+    inviteId,
+    room: undefined,
+    error: undefined,
+    status: 'CONNECTING',
+  })
   try {
     const { active } = await guest()
     if (attempt !== epoch) return
@@ -312,12 +327,28 @@ export async function startOnline(screen: Destination, code = '') {
     )
       return fail('SESSION')
     if (screen === 'queue') return connect('queue')
-    if (screen === 'friend' || screen === 'invite') {
-      set({ status: 'CONNECTED' })
+    if (screen === 'friend') return set({ status: 'CONNECTED' })
+    // Looking up an invitation never reserves a seat. Consent is bound to
+    // this server-issued series, including for links opened in a fresh profile.
+    if (screen === 'invite' || (screen === 'room' && !inviteId)) {
+      if (!protocol.codeSchema.safeParse(code).success) return fail('MISSING')
+      const preview = await request<{ format: Format; seriesId: string }>(
+        'rooms/' + code,
+        undefined,
+        'GET',
+      )
+      if (attempt !== epoch) return
+      set({
+        status: 'CONNECTED',
+        screen: 'invite',
+        format: protocol.formatSchema.parse(preview.format),
+        inviteId: preview.seriesId,
+      })
       return
     }
     const result = await request<{ code: string }>(
       screen === 'create' ? 'rooms' : 'rooms/' + encodeURIComponent(code) + '/join',
+      screen === 'create' ? { format } : { seriesId: inviteId! },
     )
     if (attempt === epoch) enter(result.code)
     else await request('rooms/' + result.code + '/leave')
@@ -326,10 +357,10 @@ export async function startOnline(screen: Destination, code = '') {
   }
 }
 export function retryOnline() {
-  const { screen, code } = state()
-  if (screen) void startOnline(screen, code)
+  const { screen, code, format, inviteId } = state()
+  if (screen) void startOnline(screen, code, format, inviteId)
 }
-export async function leaveOnline(next?: 'queue') {
+export async function leaveOnline(next?: 'queue' | 'create', format?: Format) {
   const { screen, code, room, error } = state()
   const ticket = ++epoch
   if (screen === 'queue' && error !== 'DUPLICATE') send({ type: 'LEAVE_QUEUE' })
@@ -339,12 +370,22 @@ export async function leaveOnline(next?: 'queue') {
   set({ ...initial, room: undefined, error: undefined })
   if (screen === 'room' && code && error !== 'REPLACED') {
     try {
-      await request('rooms/' + code + '/leave' + (room ? '?matchId=' + room.matchId : ''))
+      await request(
+        'rooms/' +
+          code +
+          '/leave' +
+          (room ? '?matchId=' + room.matchId + '&seriesId=' + room.series.id : ''),
+      )
     } catch {
       /* Disconnect grace covers an offline exit. */
     }
   }
-  if (next && epoch === ticket) void startOnline(next)
+  if (next && epoch === ticket)
+    void startOnline(
+      next,
+      '',
+      format ?? (room?.mode === 'CASUAL' ? room.series.format : quickPlay()),
+    )
 }
 export function resumeOnLoad() {
   if (state().screen) return

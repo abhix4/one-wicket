@@ -16,6 +16,18 @@ export const cuts = [
 export const duration = 46
 export const fps = 30
 export const rate = 48000
+export const rewind = {
+  setup: 2.16,
+  single: 2.47,
+  over: 2.83,
+  quick: 3.09,
+  toss: 4.33,
+  call: 4.62,
+  flip: 5.24,
+  sum: 5.5,
+  role: 6.62,
+  bowl: 7.18,
+}
 
 export function randomStream(seed) {
   return () => {
@@ -123,11 +135,14 @@ export async function soundtrack() {
   fx(0, 'choose', 0.75)
   fx(0.96, 'bounce')
   fx(1.63, 'hover')
-  fx(2.76, 'break')
-  fx(3.88, 'choose')
-  fx(4.55, 'toss')
-  fx(6.3, 'break')
-  fx(7.15, 'choose')
+  fx(rewind.setup - 0.22, 'break')
+  fx(rewind.single, 'hover', 2)
+  fx(rewind.over, 'hover', 2)
+  fx(rewind.quick, 'bounce')
+  fx(rewind.call, 'choose')
+  fx(rewind.flip, 'toss')
+  fx(rewind.role, 'break')
+  fx(rewind.bowl, 'choose')
   fx(9.67, 'choose')
   fx(10.3, 'choose', 0.7)
   fx(21, 'break')

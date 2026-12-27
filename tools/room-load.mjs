@@ -77,10 +77,11 @@ let workerErrors = 0
 
 async function player() {
   let cookie = ''
-  async function post(path) {
+  async function request(path, data, method = 'POST') {
     const res = await fetch(origin + '/api/' + path, {
-      headers: { cookie, origin },
-      method: 'POST',
+      headers: { cookie, origin, 'content-type': 'application/json' },
+      method,
+      body: JSON.stringify(data),
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     })
@@ -88,8 +89,8 @@ async function player() {
     if (!cookie) cookie = res.headers.get('set-cookie').split(';')[0]
     return res.json()
   }
-  const { player } = await post('guest')
-  function connect(code, ids, seat) {
+  const { player } = await request('guest')
+  function connect(code, ids, seat, preview) {
     const socket = new WebSocket(origin.replace('http:', 'ws:') + '/api/ws/' + code, {
       headers: { cookie, origin },
     })
@@ -113,6 +114,9 @@ async function player() {
         )
         assert.equal(state.code, code)
         assert.equal(state.seat, seat)
+        assert.equal(state.series.id, preview.seriesId)
+        assert.equal(state.series.matchId, state.matchId)
+        assert.deepEqual(state.series.format, preview.format)
         assert.deepEqual(
           state.players.map((p) => p.id),
           ids,
@@ -149,35 +153,39 @@ async function player() {
           JSON.stringify({
             type,
             matchId: state.matchId,
+            seriesId: state.series.id,
             actionId: crypto.randomUUID(),
             ...extra,
           }),
         ),
       async leave(matchId) {
-        await post('rooms/' + code + '/leave?matchId=' + matchId)
+        await request(
+          'rooms/' + code + '/leave?matchId=' + matchId + '&seriesId=' + preview.seriesId,
+        )
         await bounded(closed, 'socket close')
         if (failure) throw failure
-        assert.equal((await post('guest')).active, null)
+        assert.equal((await request('guest')).active, null)
         sockets.delete(socket)
       },
     }
   }
-  return { post, connect, id: player.id }
+  return { request, connect, id: player.id }
 }
 
-async function match(n) {
+async function match(overs, n) {
   const players = await Promise.all([player(), player()])
-  const { code } = await players[0].post('rooms')
+  const format = { matches: 1, finish: 'bestOf', overs: [overs] }
+  const { code } = await players[0].request('rooms', { format })
   assert.ok(!rooms.has(code))
   rooms.add(code)
-  await players[1].post('rooms/' + code + '/join')
+  const preview = await players[1].request('rooms/' + code, undefined, 'GET')
+  assert.deepEqual(preview.format, format)
+  await players[1].request('rooms/' + code + '/join', { seriesId: preview.seriesId })
   const ids = players.map((p) => p.id)
-  const clients = players.map((p, i) => p.connect(code, ids, i))
+  const clients = players.map((p, i) => p.connect(code, ids, i, preview))
   async function both(type) {
     const [a, b] = await Promise.all(clients.map((c) => c.read(type)))
-    assert.deepEqual(a.game, b.game)
-    assert.equal(a.matchId, b.matchId)
-    assert.equal(a.version, b.version)
+    assert.deepEqual({ ...a, seat: 1 }, b)
     return a
   }
   await Promise.all(clients.map(async (c) => c.send('PLAYER_READY', await c.read('PLAYER_JOINED'))))
@@ -205,6 +213,10 @@ async function match(n) {
   await ball(1, n % 2 ? score + 1 : 1, 'INNINGS_STARTED')
   const result = await both('MATCH_ENDED')
   assert.equal(result.game.winner, n % 2)
+  assert.equal(result.series.winner, n % 2)
+  assert.equal(result.series.cards.length, 1)
+  assert.equal(result.series.cards[0].matchId, result.matchId)
+  assert.ok(result.game.innings.every((i) => i.limit === format.overs[0] * 6))
   assert.deepEqual(
     result.game.innings.map((i) => i.score),
     [score, n % 2 ? score + 1 : 0],
@@ -223,7 +235,7 @@ try {
   })
   exit.then(() => ready.reject(Error('Local Worker exited before startup')))
   await bounded(ready.promise, 'local Worker', 30000)
-  await Promise.all(Array.from({ length: 10 }, (_, i) => match(i)))
+  await Promise.all([1, 2, 3, 5, 10, 20, 4, 7, 13, 19].map(match))
   assert.equal(peak, 10)
   assert.equal(sockets.size, 0)
   assert.equal(workerErrors, 0)

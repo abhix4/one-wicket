@@ -1,4 +1,16 @@
-import { other, reset, transition, type Game, type Seat, type Ball } from '@one-wicket/game-engine'
+import {
+  concede,
+  createSeries,
+  nextMatch,
+  other,
+  recordResult,
+  replaySeries,
+  reset,
+  transition,
+  type Game,
+  type Seat,
+  type Ball,
+} from '@one-wicket/game-engine'
 import { timing as t, type Player, type Snapshot, type Update } from '@one-wicket/shared'
 import { random } from './common'
 export const seats = [0, 1] as const
@@ -16,16 +28,23 @@ export interface Room extends Omit<
   actions: { id: string; seat: Seat; intent: string }[]
   left: Two<boolean>
 }
-export function initial(code: string, a: Player, b?: Player, now = Date.now()): Room {
+export function initial(
+  code: string,
+  a: Player,
+  b?: Player,
+  now = Date.now(),
+  series = createSeries(),
+): Room {
   return {
     code,
     players: [a, b ?? null],
     mode: b ? 'CASUAL' : 'FRIEND',
     status: 'WAITING',
-    matchId: crypto.randomUUID(),
+    series,
+    matchId: series.matchId,
     deliveryId: crypto.randomUUID(),
     version: 0,
-    game: reset(),
+    game: reset(series.format.overs[series.index]),
     ready: [false, false],
     sessions: [null, null],
     missed: [0, 0],
@@ -43,6 +62,20 @@ export function initial(code: string, a: Player, b?: Player, now = Date.now()): 
     forfeit: null,
   }
 }
+
+// Migrate an existing one-over room once, preserving the current match and
+// delivery IDs so an already-acknowledged lock can still be recovered.
+export function restoreQuickPlay(r: Room) {
+  const series = createSeries(undefined, undefined, r.matchId)
+  r.series =
+    r.forfeit && r.game.winner !== undefined
+      ? concede(series, other(r.game.winner))
+      : recordResult(series, r.matchId, r.game)
+}
+export function agrees(r: Room, seriesId?: string) {
+  const { matches, overs } = r.series.format
+  return seriesId === undefined ? matches === 1 && overs[0] === 1 : r.series.id === seriesId
+}
 // Explicit allow-list. Never spread a Room into a response, even on state sync.
 export function view(r: Room, seat: Seat): Snapshot {
   const {
@@ -50,6 +83,7 @@ export function view(r: Room, seat: Seat): Snapshot {
     players,
     mode,
     status,
+    series,
     matchId,
     deliveryId,
     version,
@@ -71,6 +105,7 @@ export function view(r: Room, seat: Seat): Snapshot {
     players,
     mode,
     status,
+    series,
     matchId,
     deliveryId,
     version,
@@ -113,8 +148,11 @@ function clearPause(r: Room) {
   r.disconnects = [null, null]
   r.away = [null, null]
 }
+export function between(r: Room) {
+  return r.status === 'COMPLETE' && r.series.winner === null
+}
 export function active(r: Room) {
-  return r.status === 'STARTING' || r.status === 'PLAYING'
+  return r.status === 'STARTING' || r.status === 'PLAYING' || between(r)
 }
 export function disconnect(r: Room, seat: Seat, now: number) {
   r.sessions[seat] = null
@@ -124,9 +162,9 @@ export function disconnect(r: Room, seat: Seat, now: number) {
   r.disconnects[seat] = now + Math.min(t.grace, budget(r, seat))
   // Overlapping absences share one paused clock. Charge each guest only
   // for their own time away and resume when the last guest returns.
-  if (r.deadline !== null) {
+  if (r.remaining === null) {
     r.pausedAt = now
-    r.remaining = Math.max(0, r.deadline - now)
+    r.remaining = r.deadline === null ? 0 : Math.max(0, r.deadline - now)
     r.deadline = null
   }
 }
@@ -137,9 +175,10 @@ export function connect(r: Room, seat: Seat, key: string, now: number): Update {
   r.spent[seat] += Math.max(0, now - away)
   r.away[seat] = r.disconnects[seat] = null
   if (r.disconnects[other(seat)] === null && r.remaining !== null) {
-    r.deadline = now + r.remaining
+    r.deadline = between(r) ? null : now + r.remaining
     r.startedAt += now - (r.pausedAt ?? now)
     clearPause(r)
+    if (between(r) && r.ready.every(Boolean) && r.sessions.every(Boolean)) return start(r, now)
   }
   return 'OPPONENT_RECONNECTED'
 }
@@ -148,24 +187,45 @@ export function closeRoom(r: Room, reason: Room['notice'], now: number): Update 
   r.notice = reason
   r.offer = null
   clearPause(r)
-  r.game = reset()
+  r.game = reset(r.series.format.overs[r.series.index])
+  if (r.left.every(Boolean) && r.series.conceded !== null) {
+    r.series = { ...r.series, winner: null, conceded: null }
+    r.forfeit = null
+  }
   schedule(r, t.retention, now)
   return 'MATCH_ENDED'
 }
 export function finish(r: Room, now: number, loser?: Seat, reason: Room['forfeit'] = null): Update {
+  // A scored final delivery is already public. A departure during its short
+  // presentation must not erase that result or turn a win into a forfeit.
+  if (r.game.phase === 'RESULT') {
+    const settled = transition(r.game, { type: 'advance' })
+    if (settled.phase === 'COMPLETE') r.game = settled
+  }
+  if (r.game.phase === 'COMPLETE') r.series = recordResult(r.series, r.matchId, r.game)
   if (loser !== undefined) {
     if (!r.sessions[other(loser)]) return closeRoom(r, 'abandoned', now)
-    r.game = { ...r.game, phase: 'COMPLETE', winner: other(loser), picks: [null, null] }
+    if (r.series.winner === null) {
+      r.series = concede(r.series, loser)
+      if (r.game.phase !== 'COMPLETE')
+        r.game = { ...r.game, phase: 'COMPLETE', winner: other(loser), picks: [null, null] }
+    }
   }
   r.status = 'COMPLETE'
-  r.forfeit = reason
+  r.ready = [false, false]
+  r.forfeit = r.series.conceded === null ? null : reason
   clearPause(r)
-  schedule(r, t.retention, now)
+  if (between(r)) {
+    r.startedAt = now
+    r.deadline = null
+  } else schedule(r, t.retention, now)
   return 'MATCH_ENDED'
 }
-export function start(r: Room, now: number, rematch = false): Update {
-  if (rematch) {
-    const fresh = initial(r.code, r.players[0], r.players[1]!, now)
+export function start(r: Room, now: number): Update {
+  const rematch = r.status === 'COMPLETE' && r.series.winner !== null
+  if (r.status === 'COMPLETE') {
+    const series = rematch ? replaySeries(r.series) : nextMatch(r.series, r.matchId)
+    const fresh = initial(r.code, r.players[0], r.players[1]!, now, series)
     Object.assign(r, {
       ...fresh,
       mode: r.mode,

@@ -1,0 +1,394 @@
+.series-progress {
+  color: var(--cream);
+  font-size: clamp(13px, 2.1cqh, 19px);
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  padding: 0.28em 1em;
+  background: #063e39ad;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.series-progress strong {
+  color: var(--gold);
+  font-weight: 690;
+}
+.series-progress span {
+  margin-inline: 0.3em;
+}
+.arena[data-series='true'] .scoring {
+  gap: min(1.15cqh, 12px);
+}
+@container (max-height: 680px) {
+  .series-progress {
+    padding-block: 0.14em;
+  }
+  .arena[data-series='true'] .scoring {
+    gap: 0.8cqh;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .arena[data-series='true']:not(.toss-arena) .scoring {
+    display: grid;
+    width: min(96vw, 190cqh);
+    justify-self: center;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    gap: 2px 6px;
+  }
+  .arena[data-series='true'] .scoreboard {
+    display: contents;
+  }
+  .arena[data-series='true'] .batting-info {
+    grid-area: 2 / 1;
+    align-self: start;
+    gap: 2px;
+  }
+  .arena[data-series='true'] .runs {
+    grid-area: 1 / 2 / 3;
+  }
+  .arena[data-series='true'] .over-info {
+    grid-area: 1 / 3 / 3;
+  }
+  .arena[data-series='true'] .series-progress {
+    align-self: end;
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .toss-arena[data-series='true'] .toss-title .kicker {
+    display: none;
+  }
+  .toss-arena[data-series='true'] .series-progress {
+    align-self: center;
+  }
+  .intermission:has(.series-progress) .over {
+    margin: 0;
+  }
+}
+
+.history-modal {
+  display: contents;
+  pointer-events: auto;
+  text-align: left;
+}
+.history-modal .panel {
+  padding: 22px 16px 16px;
+}
+.history-modal h2 {
+  padding-left: 6px;
+  margin-bottom: 12px;
+}
+.history-modal .panel p {
+  margin: -2px 0 10px 6px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 670;
+}
+.past-overs {
+  border-radius: 14px;
+  padding: 0 14px;
+  max-height: calc(85dvh - 124px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--deep);
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+}
+.past-overs:focus-visible {
+  outline: 3px solid #bd4824;
+  outline-offset: 2px;
+}
+.past-overs h3,
+.past-over {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 9px 0;
+}
+.past-overs h3 {
+  color: var(--gold);
+  font-weight: 660;
+  overflow-wrap: anywhere;
+}
+.past-overs h3 b {
+  font-size: 1.28em;
+}
+.past-over {
+  border-top: 1px dashed #fff9e82b;
+}
+.past-over span,
+.past-over b {
+  font-size: clamp(12px, 3.4vw, 16px);
+  white-space: nowrap;
+}
+.past-over span {
+  width: 3.5em;
+}
+.past-over b {
+  min-width: 2em;
+  text-align: right;
+}
+.past-over .over {
+  gap: min(1.2vw, 7px);
+}
+.past-over .over li {
+  width: min(6.3vw, 32px);
+  font-size: min(4vw, 17px);
+  animation: none;
+}
+
+.result-sheet[data-series='true'] {
+  width: min(93%, 585px);
+  padding-block: 12px;
+  gap: clamp(7px, 1.2cqh, 14px);
+}
+.result-sheet[data-series='true'] .result-art {
+  height: min(13cqh, 115px);
+}
+.game[data-mode] .result-sheet[data-series='true'][data-final='true'] h1 {
+  font-size: min(9.5vw, 7.5cqh, 65px);
+}
+.series-card {
+  border-radius: 20px;
+  background: var(--deep);
+  width: 100%;
+  margin-top: 1cqh;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.series-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 1.5cqh 5%;
+  border-radius: 20px 20px 0 0;
+  background: #09272b;
+  font-size: clamp(14px, 2.25cqh, 20px);
+  color: var(--mint);
+  font-weight: 620;
+}
+.series-total strong {
+  font-size: 1.13em;
+  letter-spacing: -0.015em;
+  color: var(--gold);
+  font-weight: 770;
+}
+.series-total:has(.overs) {
+  padding-block: max(0px, 3.1cqh - 22px);
+}
+.series-total button.overs {
+  margin: 0;
+  color: var(--mint);
+}
+.series-table {
+  padding: 0 5% 1cqh;
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: 40cqh;
+  border-radius: 0 0 20px 20px;
+  overscroll-behavior: contain;
+}
+.series-table p {
+  padding-block: 1.6cqh;
+}
+.series-table:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.series-table table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: clamp(14px, min(4vw, 2.1cqh), 19px);
+  line-height: 1.25;
+}
+.series-table thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--deep);
+}
+.series-table th {
+  font-weight: 610;
+}
+.series-table th[scope='col'] {
+  color: var(--mint);
+  padding: 1.1cqh 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.series-table th:not(:first-child) {
+  text-align: right;
+  padding-left: 12px;
+}
+.series-table tbody {
+  border-top: 1px dashed #fff9e82d;
+}
+.series-table td,
+.series-table th[scope='row'] {
+  padding: 0.62cqh 0;
+}
+.series-table small {
+  color: #c6e2d3;
+  font-weight: 480;
+  font-size: 0.85em;
+}
+.series-table th[scope='row'] small {
+  margin-inline-start: 0.4em;
+}
+.series-table td span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3em;
+  white-space: nowrap;
+}
+.series-table td small {
+  min-width: 3.7em;
+  text-align: right;
+}
+.series-table td b {
+  font-size: 1.3em;
+}
+.series-table [data-winner='true'] {
+  color: var(--gold);
+}
+.next-match p {
+  margin-block: 0.75cqh;
+  color: #ccf3da;
+  font-size: clamp(14px, 2cqh, 17px);
+  font-weight: 550;
+}
+.next-match .gold-button {
+  margin-inline: auto;
+}
+.next-match button:disabled {
+  background: var(--mint);
+  box-shadow: none;
+  transform: none;
+  cursor: default;
+}
+@media (max-width: 550px), (max-height: 550px) {
+  .series-table th[scope='row'] small {
+    display: block;
+    margin: 0;
+  }
+  .series-table td span {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 4px;
+    line-height: 1.1;
+  }
+  .series-table td b {
+    grid-column: 2;
+    text-align: right;
+  }
+  .series-table td small {
+    grid-column: 1 / -1;
+  }
+  .series-table {
+    max-height: 46cqh;
+  }
+  .series-table td,
+  .series-table th[scope='row'] {
+    padding-block: 0.56cqh;
+  }
+}
+@container (max-height: 825px) {
+  .result-sheet[data-many='true'] .result-art {
+    display: none;
+  }
+  .result-sheet[data-many='true'] {
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .result-sheet[data-many='true'] .series-table tr {
+    line-height: 1.1;
+  }
+  .result-sheet[data-many='true'] .series-table :is(td, th) {
+    padding-block: 0.39cqh;
+  }
+}
+@container (max-height: 625px) {
+  .result-sheet[data-series='true'] .result-art {
+    display: none;
+  }
+  .result-sheet[data-series='true'] .gold-button {
+    margin-top: 5px;
+    padding-block: 9px;
+  }
+}
+@media (orientation: landscape) and (min-width: 550px) and (max-height: 550px) {
+  .result-sheet[data-series='true'] {
+    display: grid;
+    width: min(96%, 1020px);
+    gap: 5px 2vw;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    justify-items: center;
+    align-content: center;
+  }
+  .result-sheet[data-series='true'] > :not(.series-card, .confetti) {
+    grid-column: 1;
+  }
+  .game[data-mode] .result-sheet[data-series='true'][data-final] h1 {
+    font-size: clamp(24px, 4vw, 38px);
+  }
+  .result-sheet[data-series='true'] p {
+    font-size: clamp(13px, 2.3vw, 17px);
+  }
+  .result-sheet[data-series='true'] .series-card {
+    grid-area: 1 / 2 / span 5;
+    margin: 0;
+  }
+  .series-table {
+    max-height: 72cqh;
+  }
+  .result-sheet[data-series='true'] .gold-button {
+    padding: 6px 10px;
+    margin-block: 3px;
+  }
+  .result-sheet[data-series='true'] .replay-links {
+    gap: 7px;
+    margin: 0;
+  }
+  .result-sheet[data-series='true'] .replay-links button {
+    gap: 4px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+@container (max-height: 625px) {
+  .result-sheet[data-many='true'] .series-table table {
+    font-size: 13px;
+  }
+  .result-sheet[data-many='true'] .series-table th:first-child {
+    width: 27%;
+  }
+  .result-sheet[data-many='true'] .series-table th[scope='row'] small {
+    display: inline;
+    margin: 0;
+  }
+  .result-sheet[data-many='true'] .series-table th[scope='row'] .match-prefix + small:before {
+    content: '· ';
+  }
+  .result-sheet[data-many='true'] .series-table .match-prefix {
+    display: none;
+  }
+  .result-sheet[data-many='true'] .series-table td span {
+    display: flex;
+    gap: 0.35em;
+  }
+  .result-sheet[data-many='true'] .series-table td svg {
+    width: 13px;
+  }
+  .result-sheet[data-many='true'] .series-table td small {
+    min-width: 0;
+  }
+  .result-sheet[data-many='true'] .series-table :is(td, th) {
+    padding-block: 0.77cqh;
+  }
+}

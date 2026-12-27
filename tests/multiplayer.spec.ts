@@ -55,7 +55,8 @@ async function setup(browser: Browser, casual = false) {
     await button(a, 'Create room').click()
     await expect(a.locator('.invite-code')).toBeVisible()
     await b.goto(a.url())
-    await button(b, 'Join room').click()
+    await expect(b.getByTestId('schedule')).toContainText('Quick play')
+    await button(b, 'Accept & play').tap()
   }
   await Promise.all([phase(a, 'CALL'), phase(b, 'CALL')])
   expect(a.url()).toEqual(b.url())
@@ -152,7 +153,6 @@ test('queue cancellation, invalid links and Worker failure keep practice availab
   await expect(page.getByRole('alert')).toContainText('eight')
   await button(page, 'Close').click()
   await page.goto('/room/ZZZZZZZZ')
-  await button(page, 'Join room').click()
   await expect(page.getByRole('heading')).toHaveText('Room not found.')
   await button(page, 'Return to lobby').click()
   await page.route('**/api/**', (route) => route.abort())
@@ -187,13 +187,15 @@ test('small screens, reconnect after connection loss and resume a turn', async (
   await second.context.close()
 })
 
-test('friend invitation, copy fallback, expiry and correcting a broken link', async ({ page }) => {
+test('friend invitation, copy fallback, expiry and correcting a broken link', async ({
+  browser,
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() =>
     Object.defineProperty(navigator, 'clipboard', { value: undefined }),
   )
   await page.goto('/room/ZZZZZZZZ')
-  await button(page, 'Join room').click()
   await button(page, 'Enter another code').click()
   await expect(page).toHaveURL('/')
   const input = page.getByLabel('Room code')
@@ -215,5 +217,27 @@ test('friend invitation, copy fallback, expiry and correcting a broken link', as
   await expect(page.getByRole('textbox')).toHaveValue(code)
   await button(page, 'Copy link').click()
   await expect(page.getByRole('textbox')).toHaveValue(page.url())
+  // A failed guest request must preserve both the destination and the
+  // opportunity to decline. Viewing the schedule never takes the second seat.
+  const newcomer = await browser.newContext({
+    viewport: { width: 320, height: 568 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    const guest = await newcomer.newPage()
+    await guest.route('**/api/guest', (route) => route.abort('timedout'), { times: 1 })
+    await guest.goto(page.url())
+    await expect(guest.getByRole('heading')).toContainText('Couldn’t connect')
+    await button(guest, 'Try again').tap()
+    await expect(guest.getByTestId('schedule')).toContainText('Quick play')
+    await expect(guest).toHaveURL(page.url())
+    await expect(guest.getByLabel('Room code')).toHaveValue(code)
+    await button(guest, 'Leave').tap()
+    await expect(button(guest, 'Practice with Bot')).toBeVisible()
+    await expect(page.locator('.invite-code strong')).toHaveText(code)
+  } finally {
+    await newcomer.close()
+  }
   await button(page, 'Leave room').click()
 })

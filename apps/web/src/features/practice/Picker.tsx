@@ -1,7 +1,9 @@
+import { quickPlay, type Format } from '@one-wicket/game-engine'
+import { Setup } from '../setup/Setup'
 import { Mascot } from '../../assets/mascots'
 import { loadStats, saveStats } from './stats'
 import { ArrowRight, X } from 'lucide-react'
-import { motion } from 'motion/react'
+import { m as motion, useReducedMotion } from 'motion/react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { levels, opponents } from './opponents'
@@ -17,6 +19,7 @@ export function Popover({
   children: ReactNode
   title: string
 }) {
+  const reduced = useReducedMotion()
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -39,7 +42,7 @@ export function Popover({
     >
       <motion.div
         className="panel"
-        initial={{ scale: 0.96, opacity: 0, y: 8 }}
+        initial={reduced ? false : { scale: 0.96, opacity: 0, y: 8 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ duration: 0.22 }}
       >
@@ -51,7 +54,16 @@ export function Popover({
     </dialog>
   )
 }
-export function Picker({ close, play }: { close: () => void; play: (level: Difficulty) => void }) {
+export function Picker({
+  close,
+  play,
+  initial,
+}: {
+  initial?: Format
+  close: () => void
+  play: (level: Difficulty, format: Format) => void
+}) {
+  const [format, change] = useState(initial ?? quickPlay)
   const [stats, setStats] = useState(loadStats)
   const [blocked, setBlocked] = useState(false)
   function toggleStats() {
@@ -62,6 +74,7 @@ export function Picker({ close, play }: { close: () => void; play: (level: Diffi
   return (
     <Popover close={close} title="Practice with Bot">
       <h2>Practice with Bot</h2>
+      <Setup format={format} change={change} />
       <p>Choose your difficulty</p>
       <div className="levels">
         {levels.map((level) => {
@@ -71,7 +84,7 @@ export function Picker({ close, play }: { close: () => void; play: (level: Diffi
             <button
               className="difficulty"
               key={level}
-              onClick={() => play(level)}
+              onClick={() => play(level, format)}
               aria-label={level}
             >
               <Mascot character={bot.character} />

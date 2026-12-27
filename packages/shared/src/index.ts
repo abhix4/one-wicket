@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Game } from '@one-wicket/game-engine'
+import { validFormat, type Format, type Series, type Game } from '@one-wicket/game-engine'
 
 export const timing = {
   pick: 12000,
@@ -32,7 +32,41 @@ const seat = z.literal([0, 1])
 const ball = z.literal([1, 2, 3, 4, 5, 6])
 const moves = z.tuple([ball, ball])
 const parity = z.enum(['Odd', 'Even'])
+const overs = z.int().min(1).max(20)
+export const formatSchema = z
+  .strictObject({
+    matches: z.literal([1, 3, 5, 7]),
+    finish: z.enum(['bestOf', 'all']),
+    overs: z.array(overs).min(1).max(7),
+  })
+  .refine((v) => validFormat(v)) satisfies z.ZodType<Format>
+export const seriesSchema = z.strictObject({
+  id: z.uuid(),
+  format: formatSchema,
+  index: z.int().min(0).max(6),
+  matchId: z.uuid(),
+  wins: z.tuple([z.int().nonnegative(), z.int().nonnegative()]),
+  cards: z
+    .array(
+      z.strictObject({
+        matchId: z.uuid(),
+        winner: seat,
+        innings: z.array(
+          z.strictObject({
+            batter: seat,
+            score: z.int().min(0).max(720),
+            balls: z.int().min(0).max(120),
+            wicket: z.boolean(),
+          }),
+        ),
+      }),
+    )
+    .max(7),
+  winner: seat.nullable(),
+  conceded: seat.nullable(),
+}) satisfies z.ZodType<Series>
 const gameSchema = z.strictObject({
+  overs: overs.optional(),
   phase: z.enum([
     'CALL',
     'PICK',
@@ -54,8 +88,12 @@ const gameSchema = z.strictObject({
       batter: seat,
       score: z.int(),
       target: z.int().nullable(),
-      limit: z.literal([1, 6]),
-      history: z.array(z.strictObject({ moves, runs: z.int(), wicket: z.boolean() })).max(6),
+      limit: z
+        .int()
+        .min(1)
+        .max(120)
+        .refine((n) => n === 1 || n % 6 === 0),
+      history: z.array(z.strictObject({ moves, runs: z.int(), wicket: z.boolean() })).max(120),
     }),
   ),
 }) satisfies z.ZodType<Game>
@@ -63,6 +101,7 @@ const flags = z.tuple([z.boolean(), z.boolean()])
 const time = z.number()
 const snapshot = z.strictObject({
   code: codeSchema,
+  series: seriesSchema,
   mode: z.enum(['CASUAL', 'FRIEND']),
   matchId: z.uuid(),
   version: z.int(),
@@ -86,17 +125,18 @@ const snapshot = z.strictObject({
 })
 export type Snapshot = z.infer<typeof snapshot>
 const base = { actionId: z.uuid() }
-const room = { ...base, matchId: z.uuid() }
+const room = { ...base, matchId: z.uuid(), seriesId: z.uuid().optional() }
 const request = <T extends string>(type: T) => z.strictObject({ ...base, type: z.literal(type) })
 function command<T extends string>(type: T) {
   return z.strictObject({ ...room, type: z.literal(type) })
 }
 export const clientEvent = z.discriminatedUnion('type', [
-  request('JOIN_QUEUE'),
+  z.strictObject({ ...base, type: z.literal('JOIN_QUEUE'), format: formatSchema.optional() }),
   request('LEAVE_QUEUE'),
   request('JOIN_ROOM'),
   request('REQUEST_STATE_SYNC'),
   command('PLAYER_READY'),
+  command('NEXT_MATCH'),
   command('LEAVE_MATCH'),
   command('REQUEST_REMATCH'),
   command('ACCEPT_REMATCH'),

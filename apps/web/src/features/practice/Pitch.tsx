@@ -1,8 +1,10 @@
+import { ballIcon } from '../../assets/ballIcon'
 import { balls, remaining, type Seat, type Ball } from '@one-wicket/game-engine'
 import { useState, useEffect, useMemo, type CSSProperties } from 'react'
 import { LockKeyhole, Check } from 'lucide-react'
 import type { Match } from './controller'
 import { Score, situation } from './Score'
+import { SeriesProgress } from './SeriesProgress'
 import type { Sound } from '../../lib/sound'
 
 export function Stumps({ seat, broken }: { seat: Seat; broken: boolean }) {
@@ -111,9 +113,11 @@ export function Pitch({ match: m, sound }: { match: Match; sound: Sound }) {
       data-runs={result?.runs}
       data-batter={i?.batter}
       data-final={finalBall}
+      data-series={m.series.format.matches > 1}
       style={{ '--late': -late + 'ms' } as CSSProperties}
     >
       <div className="scoring">
+        <SeriesProgress match={m} />
         {i ? (
           <Score match={m} />
         ) : (
@@ -148,7 +152,7 @@ export function Pitch({ match: m, sound }: { match: Match; sound: Sound }) {
                   (sending ? (
                     <LockKeyhole />
                   ) : preview ? (
-                    <img src={'/pick-' + preview + '.svg'} alt="" />
+                    <img src={ballIcon(preview)} alt="" />
                   ) : (
                     <b>?</b>
                   ))}
@@ -246,7 +250,7 @@ export function Pitch({ match: m, sound }: { match: Match; sound: Sound }) {
                 m.pick(n)
               }}
             >
-              <img alt="" draggable="false" src={'/pick-' + n + '.svg'} />
+              <img alt="" draggable="false" src={ballIcon(n)} />
               {!!rolling && game.picks[0] === n && <Check aria-hidden strokeWidth={2.6} />}
             </button>
           ))}

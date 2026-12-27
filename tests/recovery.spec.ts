@@ -37,7 +37,6 @@ async function guest(browser: Browser, mobile: boolean, recording?: string) {
       return send.call(this, data)
     }
   }, !!recording)
-  const start = Date.now()
   const page = await context.newPage()
   const frames: Frame[] = []
   const errors: string[] = []
@@ -69,7 +68,7 @@ async function guest(browser: Browser, mobile: boolean, recording?: string) {
       { timeout: 11000 },
     )
   const state = () => frames.filter((f) => f.state).at(-1)?.state!
-  return { context, page, frames, state, errors, click, button, phase, start }
+  return { context, page, frames, state, errors, click, button, phase, markerAt: 0 }
 }
 
 async function ready([a, b]: Pair, joined = false) {
@@ -89,7 +88,8 @@ async function ready([a, b]: Pair, joined = false) {
     await expect(b.page.locator('button.identity')).toHaveText('MaximumNames14')
     await expect(b.page).toHaveURL(url)
   }
-  await b.click('Join room')
+  await expect(b.page.getByTestId('schedule')).toContainText('Quick play')
+  await b.click('Accept & play')
   await phase([a, b], 'CALL')
   expect(a.state().players[0].id).not.toBe(b.state().players[1]?.id)
   expect([a.state().seat, b.state().seat]).toEqual([0, 1])
@@ -112,7 +112,11 @@ async function finish(pair: Pair, winner: number) {
   expect(a.state().game).toEqual(b.state().game)
   const reveals = (g: Guest) =>
     g.frames
-      .filter((f) => ['REVEAL_MOVES', 'DELIVERY_RESULT'].includes(f.type))
+      .filter(
+        (f) =>
+          f.state?.matchId === a.state().matchId &&
+          ['REVEAL_MOVES', 'DELIVERY_RESULT'].includes(f.type),
+      )
       .map(({ state: s }) => [s!.deliveryId, s!.game])
   expect(reveals(a)).toEqual(reveals(b))
   expect(reveals(a)).toHaveLength(1 + 2 * a.state().game.innings.flatMap((i) => i.history).length)
@@ -166,11 +170,11 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
   try {
     await ready(pair, true)
     await third.page.goto(a.page.url())
-    await third.click('Join room')
+    await expect(third.button('Accept & play')).toHaveCount(0)
     await expect(third.page.getByRole('heading')).toHaveText('Room is full.')
     const extra = await third.context.newPage()
     await extra.goto(a.page.url())
-    await extra.getByRole('button', buttonName('Join room')).click()
+    await expect(extra.getByRole('button', buttonName('Accept & play'))).toHaveCount(0)
     await expect(extra.getByRole('heading')).toHaveText('Room is full.')
     await start(pair)
     await pick(pair, [3, 2])
@@ -219,6 +223,26 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
     await expect(b.page.locator('.result-sheet')).toContainText('You won by 1 wicket.')
     if (dir) await a.page.waitForTimeout(1900) // hold final scorecards on screen
     to = Date.now()
+    if (dir) {
+      // Calibration outside the clip. Map a distinct frame in each recording
+      // to wall time without aligning on a reveal or altering gameplay speed.
+      await a.page.waitForTimeout(250)
+      await Promise.all(
+        pair.map(async (g) => {
+          g.markerAt = await g.page.evaluate(async () => {
+            const marker = document.createElement('div')
+            marker.style.cssText =
+              'position:fixed;inset:0 auto auto 0;z-index:2147483647;width:48px;height:48px;background:#ff00ff'
+            await new Promise(requestAnimationFrame)
+            document.body.append(marker)
+            const at = Date.now()
+            await new Promise((resolve) => setTimeout(resolve, 320))
+            marker.remove()
+            return at
+          })
+        }),
+      )
+    }
     const old = a.state().matchId
     // Hold each outbound request until both people have actually pressed
     // Rematch. Otherwise the faster browser can replace the slower one's
@@ -264,10 +288,10 @@ test('isolated invite, third guest, interrupted locks, duplicate, hidden tab and
   }
   if (dir) {
     const tracks = await Promise.all(
-      pair.map(async (g) => ({ file: await g.page.video()!.path(), start: g.start })),
+      pair.map(async (g) => ({ file: await g.page.video()!.path(), markerAt: g.markerAt })),
     )
     const manifest = join(dir, 'timestamps.json')
-    writeFileSync(manifest, JSON.stringify({ tracks, from, to, end: Date.now() }))
+    writeFileSync(manifest, JSON.stringify({ tracks, from, to }))
     execFileSync('node', ['tools/duel.mjs', manifest])
   }
 })
@@ -390,5 +414,184 @@ test('a lost outbound touch is retried once with the same action ID after reconn
     expect(a.errors.concat(b.errors)).toEqual([])
   } finally {
     await cleanup(...pair)
+  }
+})
+
+test('custom series ends 2–1 after a refresh, two ready votes and a replay', async ({
+  browser,
+}) => {
+  test.setTimeout(120000)
+  const pair: Pair = await Promise.all([guest(browser, false), guest(browser, true)])
+  const [a, b] = pair
+  const format = { matches: 3, finish: 'bestOf', overs: [1, 2, 5] }
+  const snap = async (g: Guest, name: string) => {
+    if (process.env.SERIES_DIR)
+      await g.page.screenshot({ path: join(process.env.SERIES_DIR, name + '.jpg'), quality: 90 })
+  }
+  try {
+    await a.page.goto('/')
+    await a.click('Play a Friend')
+    await a.click('Match setup')
+    await a.click('3')
+    await a.click('Customize each match')
+    for (const i of [2, 3])
+      await a.page
+        .getByLabel('Match ' + i + ' overs', { exact: true })
+        .selectOption(String(format.overs[i - 1]))
+    await a.click('Apply format')
+    await a.click('Create room')
+    await expect(a.page.locator('.invite-code')).toBeVisible()
+    await b.page.goto(a.page.url())
+    await expect(b.button('Accept & play')).toBeVisible()
+    for (const g of pair) {
+      await expect(g.page.getByTestId('schedule')).toContainText('Best of 3')
+      await expect(g.page.getByTestId('schedule').locator('li b')).toHaveText(['1', '2', '5'])
+      await expect(g.button('Match setup')).toHaveCount(0)
+    }
+    expect(a.state().players[1]).toBeNull()
+    await b.click('Accept & play')
+    const ids = new Set<string>()
+    let series = ''
+    for (const round of [0, 1, 2]) {
+      await phase(pair, 'CALL')
+      const r = a.state()
+      if (!round) series = r.series.id
+      ids.add(r.matchId)
+      expect(ids.size).toBe(round + 1)
+      expect(r.series).toEqual(b.state().series)
+      expect(r.series).toMatchObject({ id: series, format, index: round, matchId: r.matchId })
+      expect(r.ready).toEqual([true, true])
+      expect(r.game.innings).toEqual([])
+      expect(r.game.picks).toEqual([null, null])
+      await start(pair)
+      await phase(pair, 'PICK')
+      expect(a.state().game.innings[0].limit).toBe(6 * format.overs[round])
+      if (round === 1) {
+        await pick(pair, [2, 2])
+        await phase(pair, 'BREAK')
+        await pick(pair, [1, 4])
+      } else {
+        await pick(pair, [6, 1])
+        await phase(pair, 'RESULT')
+        await pick(pair, [2, 2])
+        await phase(pair, 'BREAK')
+        await pick(pair, [3, 3])
+      }
+      await finish(pair, round === 1 ? 1 : 0)
+      expect(a.state().ready).toEqual([false, false])
+      expect(a.state().series).toEqual(b.state().series)
+      expect(a.state().series.cards.map((c) => c.matchId)).toEqual([...ids])
+      for (const g of pair)
+        await expect(g.page.locator('.series-card tbody')).toHaveCount(round + 1)
+      if (round === 0) {
+        await a.click('Next match')
+        await expect.poll(() => b.state().ready).toEqual([true, false])
+        await a.page.reload()
+        await a.phase('COMPLETE')
+        expect(a.state().ready).toEqual([true, false])
+        await expect(a.page.locator('.next-match button')).toBeDisabled()
+        await expect(b.page.locator('.reconnect')).toHaveCount(0)
+        await b.page.setViewportSize({ width: 667, height: 320 })
+        await b.click('Next match')
+        await expect(b.page.locator('.starting')).toBeInViewport({ ratio: 1 })
+        await expect(b.page.locator('.format-note')).toHaveText('Match 2 of 3 · 2 overs each')
+        await snap(b, 'landscape-toss')
+        await b.page.setViewportSize({ width: 390, height: 844 })
+      } else if (round === 1) {
+        await Promise.all(pair.map((g) => g.click('Next match')))
+      }
+    }
+    expect(a.state().series.wins).toEqual([2, 1])
+    await expect(a.page.getByTestId('series-tally')).toHaveText('Final score 2–1')
+    await expect(b.page.getByTestId('series-tally')).toHaveText('Final score 1–2')
+    await snap(a, 'desktop-final')
+    await snap(b, 'phone-final')
+    await b.page.setViewportSize({ width: 568, height: 320 })
+    await a.click('Play series again')
+    const decline = b.button('Decline')
+    await expect(decline).toBeInViewport({ ratio: 1 })
+    expect(
+      await decline.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getClientRects().length
+      }),
+    ).toBe(1)
+    await snap(b, 'landscape-replay')
+    await b.page.getByRole('button', { name: /Accept replay/ }).tap()
+    await phase(pair, 'CALL')
+    expect(a.state().series).toEqual(b.state().series)
+    expect(ids.has(a.state().matchId)).toBe(false)
+    expect(a.state().series.id).not.toBe(series)
+    expect(a.state().series).toMatchObject({ index: 0, wins: [0, 0], cards: [], format })
+    const stale = () => b.frames.filter((f) => f.error === 'STALE').length
+    const before = stale()
+    await b.page.evaluate(() => {
+      const p = window as Probe
+      p.roomSocket!.send(p.lastPick!)
+    })
+    await expect.poll(stale).toBe(before + 1)
+    expect(b.state().game.phase).toBe('CALL')
+    await b.click('Exit match')
+    await b.click('Concede series')
+    await a.phase('COMPLETE')
+    await expect(a.page.locator('.result-sheet')).toContainText('forfeit')
+    expect(a.state().series.cards).toEqual([])
+    await a.click('Change format')
+    await a.click('Reset')
+    await a.click('Apply format')
+    await expect(a.page.getByTestId('schedule')).toContainText('Quick play')
+    await a.click('Leave room')
+    for (const g of pair) expect(g.errors).toEqual([])
+  } finally {
+    await cleanup(...pair)
+  }
+})
+
+test('casual separates identical overs by finish rule until an explicit Quick play switch', async ({
+  browser,
+}) => {
+  test.setTimeout(46000)
+  const [a, b, c, d] = await Promise.all([true, false, true, false].map((m) => guest(browser, m)))
+  try {
+    await Promise.all([a, b, c, d].map((g) => g.page.goto('/')))
+    await Promise.all(
+      [a, b, c].map(async (g) => {
+        await g.click('Casual match setup')
+        await g.click('3')
+        await g.click('2 overs')
+        await expect(g.button('Customize each match')).toHaveCount(0)
+        if (g !== a) await g.click('Play all matches')
+        await g.click('Apply format')
+      }),
+    )
+    for (const g of [a, b]) {
+      await g.click('Casual Match')
+      await expect(g.page.locator('.waiting-time')).toBeVisible()
+    }
+    await c.click('Casual Match')
+    await phase([b, c], 'CALL')
+    expect(b.state().series.format).toEqual({ matches: 3, finish: 'all', overs: [2, 2, 2] })
+    expect(b.state().series).toEqual(c.state().series)
+    await b.click('Exit match')
+    await b.click('Concede series')
+    await c.click('Home')
+    await expect(a.button('Switch to Quick play')).toBeVisible({ timeout: 11000 })
+    expect(a.frames.some((f) => f.type === 'MATCH_FOUND')).toBe(false)
+    await a.click('Switch to Quick play')
+    await expect(a.page.locator('.format-note')).toContainText('Quick play')
+    await d.click('Casual Match')
+    await phase([a, d], 'CALL')
+    expect(a.state().series.format).toEqual({ matches: 1, finish: 'bestOf', overs: [1] })
+    expect(a.state().series).toEqual(d.state().series)
+    await a.click('Exit match')
+    await a.click('Leave match')
+    await d.click('Return to lobby')
+    for (const g of [a, b, c, d]) {
+      expect(g.errors).toEqual([])
+      expect(g.frames.filter((f) => f.type === 'MATCH_FOUND')).toHaveLength(1)
+    }
+  } finally {
+    await cleanup(a, b, c, d)
   }
 })

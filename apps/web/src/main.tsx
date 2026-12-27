@@ -1,6 +1,7 @@
 import '@fontsource-variable/outfit'
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense } from 'react'
+import { LazyMotion, domAnimation } from 'motion/react'
 import App from './App'
 import './styles.css'
 
@@ -15,4 +16,9 @@ if (import.meta.env.DEV && location.pathname === '/material-proof') {
       </Suspense>,
     ),
   )
-} else root.render(<App />)
+} else
+  root.render(
+    <LazyMotion features={domAnimation} strict>
+      <App />
+    </LazyMotion>,
+  )

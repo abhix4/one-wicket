@@ -1,4 +1,6 @@
 // A serializable match. Seat 0 calls the toss. Neither seat is inherently a bot.
+import { validOvers } from './series'
+export * from './series'
 export { lastBall } from './lastBall'
 export const balls = [1, 2, 3, 4, 5, 6] as const
 export type Ball = (typeof balls)[number]
@@ -15,11 +17,12 @@ export interface Delivery {
 export interface Innings {
   batter: Seat
   score: number
-  limit: 6 | 1
+  limit: number
   target: number | null
   history: readonly Delivery[]
 }
 export interface Game {
+  overs?: number
   phase: Phase
   turn: number
   call?: Parity
@@ -38,8 +41,15 @@ export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0)
 export function isBall(n: number): n is Ball {
   return Number.isInteger(n) && n >= 1 && n <= 6
 }
-export function reset(): Game {
-  return { phase: 'CALL', turn: 0, picks: [null, null], innings: [] }
+export function reset(overs = 1): Game {
+  if (!validOvers(overs)) throw new RangeError('Overs must be an integer from 1 to 20')
+  return {
+    ...(overs === 1 ? {} : { overs }),
+    phase: 'CALL',
+    turn: 0,
+    picks: [null, null],
+    innings: [],
+  }
 }
 export function toss(call: Parity, moves: Pair): NonNullable<Game['toss']> {
   const sum = moves[0] + moves[1]
@@ -78,7 +88,7 @@ function start(g: Game, batter: Seat): Game {
   const innings: Innings = {
     batter,
     score: 0,
-    limit: g.innings.length >= 2 ? 1 : 6,
+    limit: g.innings.length >= 2 ? 1 : (g.overs ?? 1) * 6,
     target: g.innings.length % 2 && previous ? previous.score + 1 : null,
     history: [],
   }

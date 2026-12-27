@@ -3,7 +3,8 @@
 import { chromium } from '@playwright/test'
 import { writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const baseURL = 'http://localhost:4173'
+const baseURL = process.env.LOBBY_URL || 'http://localhost:4173'
+assert.ok(['localhost', '127.0.0.1'].includes(new URL(baseURL).hostname))
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 async function open(mobile) {
   const ctx = await browser.newContext({
@@ -97,7 +98,7 @@ try {
   await a.act('Create room')
   await a.p.locator('.invite-code').waitFor()
   await b.p.goto(a.p.url())
-  await b.act('Join room')
+  await b.act('Accept & play')
   const report = []
   async function sample(stage) {
     // Include the longest cue tail and renderer disposal before sampling.
@@ -135,7 +136,7 @@ try {
     assert.deepEqual(g.errors, [])
     await g.ctx.close()
   }
-  await writeFile('docs/review/rematches.json', JSON.stringify(report, null, 2) + '\n')
+  await writeFile('docs/review/series/rematches.json', JSON.stringify(report, null, 2) + '\n')
 } finally {
   await browser.close()
 }

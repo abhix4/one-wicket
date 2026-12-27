@@ -49,10 +49,6 @@ dialog::backdrop {
 .menu-link:hover {
   background: #12352c20;
 }
-.panel .notice {
-  font-size: 14px;
-  font-weight: 600;
-}
 .action,
 .menu-link {
   margin-top: 22px;
@@ -79,23 +75,11 @@ dialog::backdrop {
   background: #12352c0c;
   margin-top: 12px;
 }
-.avatar.big,
-.dialog-art {
+.avatar.big {
   height: 75px;
   width: 75px;
   object-fit: contain;
   margin-bottom: 12px;
-}
-.all-ranks {
-  margin-top: 20px;
-}
-.all-ranks li {
-  padding: 9px 0;
-  border-top: 1px solid #092e201a;
-}
-.panel .all-ranks b {
-  color: var(--ink);
-  margin-left: auto;
 }
 .panel textarea {
   display: block;

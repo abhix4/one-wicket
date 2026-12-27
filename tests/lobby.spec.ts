@@ -37,14 +37,14 @@ test('fits every target viewport with readable controls', async ({ page }) => {
       'Play a Friend',
       'Practice with Bot',
     ])
-    await expect(page.locator('.ranked')).toContainText('Coming soon')
+    await expect(page.getByText(/rankings?|ranked match|leaderboard/i)).toHaveCount(0)
     await expect(byName(page, 'How to play')).toBeInViewport({ ratio: 0.99 })
     await expect(page.locator('.stadium .grandstand')).toBeVisible()
     for (const n of [6, 3, 1]) {
       await byName(page, 'Bounce ball ' + n).click({ trial: true })
     }
     for (const element of await page
-      .locator('.headline h1, .headline p, .match, .ranked, .standings, footer, .anchor')
+      .locator('.headline h1, .headline p, .match, .casual-setup, footer, .anchor')
       .all()) {
       await expect(element).toBeInViewport({ ratio: 0.99 })
     }
@@ -60,18 +60,10 @@ test('fits every target viewport with readable controls', async ({ page }) => {
     ).toEqual([1, 1, 1])
   }
 })
-test('mode previews, instructions, focus return and guest data', async ({ page }) => {
+test('practice, instructions, focus return and guest data', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const dialog = page.getByRole('dialog')
-  for (const title of ['Ranked Match']) {
-    const button = page.getByRole('button', { name: new RegExp(title) })
-    await button.click()
-    await expect(dialog).toContainText('Matches aren’t available yet')
-    await page.keyboard.press('Escape')
-    await expect(dialog).toHaveCount(0)
-    await expect(button).toBeFocused()
-  }
   await byName(page, 'Practice with Bot').click()
   await expect(dialog).toContainText('Choose your difficulty')
   await page.keyboard.press('Escape')
@@ -83,22 +75,16 @@ test('mode previews, instructions, focus return and guest data', async ({ page }
   await byName(page, 'Got it').click()
   await expect(dialog).toHaveCount(0)
 })
-test('sound persists and rankings can be browsed', async ({ page }) => {
+test('sound persists and footer dialogs open and close', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await byName(page, 'Sound').click()
   await page.reload()
   await expect(byName(page, 'Sound')).toHaveAttribute('aria-pressed', 'false')
-  await byName(page, 'More players').click()
-  await expect.poll(() => page.locator('.rail').evaluate((el) => el.scrollLeft)).toBeGreaterThan(0)
-  await byName(page, 'View all').click()
-  await expect(page.getByRole('dialog')).toContainText('Sample players')
-  await expect(page.locator('.all-ranks li')).toHaveCount(8)
-  await expect(page.locator('.all-ranks b').first()).toHaveCSS('color', 'rgb(11, 57, 46)')
-  await byName(page, 'Close').click()
   for (const title of ['About', 'Terms', 'Privacy', 'Feedback']) {
     await byName(page, title).click()
     await expect(page.getByRole('dialog')).toHaveAccessibleName(title)
+    await expect(page.getByRole('dialog')).not.toContainText(/rankings?|ranked match|leaderboard/i)
     await page.keyboard.press('Escape')
   }
 })
@@ -118,12 +104,12 @@ test('mobile navigation and touch', async ({ browser }) => {
   await expect(page.locator('output')).toHaveText('Out!')
   await byName(page, 'Got it').tap()
   await byName(page, 'Open menu').tap()
-  await byName(page, 'Rankings').tap()
-  await expect(page.locator('.all-ranks li')).toHaveCount(8)
-  await expect(page.locator('.all-ranks b').first()).toHaveCSS('color', 'rgb(11, 57, 46)')
-  await byName(page, 'Close').tap()
-  await page.locator('.ranked').tap()
-  await expect(page.getByRole('dialog')).toHaveAccessibleName('Ranked Match')
+  const menu = page.getByRole('dialog')
+  await expect(menu.locator('.menu-link')).toHaveText(['Play', 'How to play'])
+  await menu.getByRole('button', { name: 'How to play' }).tap()
+  await expect(menu).toContainText('Chase the score')
+  await byName(page, 'Got it').tap()
+  await expect(menu).toHaveCount(0)
   await context.close()
 })
 // The high part of the first arc lasts only a fraction of a second.

@@ -680,3 +680,123 @@ button.identity:hover,
     padding: 8px;
   }
 }
+.pairing .format-entry {
+  max-width: min(300px, 82vw);
+  text-wrap: initial;
+}
+.format-preview,
+.format-note {
+  background: #072e2cd9;
+  color: var(--cream);
+  border-radius: 16px;
+  padding: 12px 18px;
+  font-size: 1rem;
+}
+.format-preview {
+  display: grid;
+  gap: 3px;
+  width: min(400px, 91vw);
+}
+.format-preview strong,
+.format-note {
+  font-weight: 740;
+  color: var(--gold);
+  font-size: 1.1rem;
+}
+.format-preview span {
+  font-size: 0.95rem;
+}
+.format-preview ol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+}
+.format-preview li {
+  display: grid;
+  gap: 1px;
+  background: #ffffff12;
+  border-radius: 9px;
+  width: min(10.3vw, 44px);
+  padding: 4px 0;
+}
+.format-preview li small {
+  font-size: 0.76rem;
+  color: var(--mint);
+}
+.format-preview li b {
+  font-size: 1.25rem;
+}
+.format-preview > small {
+  font-size: 0.84rem;
+}
+.invite-label input {
+  width: 9ch;
+  text-align: center;
+  letter-spacing: 0.04em;
+  font-weight: 760;
+  font-size: 1.03rem;
+}
+.switch-quick {
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--mint);
+  font-weight: 740;
+  text-decoration: underline;
+}
+.pairing:has(.format-entry, .format-preview) {
+  gap: min(1.8cqh, 16px);
+  padding-block: 12px 18px;
+}
+.pairing:has(.format-entry, .format-preview) .friend-art {
+  width: min(40vw, 21cqh, 160px);
+}
+.pairing:has(.format-entry, .format-preview) h1 {
+  font-size: clamp(28px, 7cqh, 55px);
+}
+@container (max-height:620px) {
+  .pairing:has(.format-entry, .format-preview) {
+    gap: 7px;
+  }
+  .pairing:has(.format-entry, .format-preview) .friend-art {
+    width: min(26vw, 15cqh);
+  }
+  .pairing:has(.format-entry, .format-preview) .identity .mascot {
+    width: 31px;
+  }
+  .pairing:has(.format-preview) .versus-row {
+    margin: 0;
+  }
+}
+@container (max-height:470px) {
+  .pairing:has(.format-entry, .format-preview) .friend-art {
+    display: none;
+  }
+}
+@container (max-height: 360px) {
+  .pairing:has(.starting) {
+    gap: 5px;
+    padding-block: 6px;
+  }
+  .pairing:has(.starting) .format-note {
+    padding: 5px 12px;
+    font-size: 1rem;
+  }
+  .pairing:has(.starting) .versus-row {
+    margin-block: 3px;
+  }
+}
+.answer button:last-child {
+  white-space: nowrap;
+  flex: none;
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  .result-sheet .answer {
+    gap: 8px;
+  }
+  .result-sheet .answer button {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}

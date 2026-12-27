@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url'
 const folder = new URL('../../apps/web/public/tutorial/', import.meta.url)
 const sheets = mkdtempSync(tmpdir() + '/four-to-win-review-')
 const times = [
-  1.56, 4, 5.58, 7.7, 8.67, 10.92, 12.7, 13.39, 14.68, 16, 17.62, 18.59, 19.64, 22.6, 24, 26.2,
-  29.16, 32.6, 33.4, 35.33, 36.92, 37.61, 38.42, 39.39, 40.36, 42.66, 43.82, 45.02,
+  1.56, 3.9, 4.82, 5.1, 5.96, 7.7, 8.67, 10.44, 10.92, 12.7, 13.39, 14.68, 16, 17.62, 18.59, 19.64,
+  22.6, 24, 26.2, 29.16, 32.6, 33.4, 34.92, 35.33, 36.33, 36.92, 37.61, 38.42, 39.39, 40.36, 42.66,
+  45.02,
 ]
 const select = times.map((t) => 'eq(n\\,' + Math.round(t * 30) + ')').join('+')
 const modes = ['landscape', 'portrait']
@@ -30,13 +31,17 @@ function verify(mode, mp4) {
   assert.equal(picture.r_frame_rate, '30/1')
   assert.equal(sound.codec_name, mp4 ? 'aac' : 'opus')
   assert.equal(sound.sample_rate, '48000')
+  assert.equal(sound.channels, 1)
   assert.ok(Math.abs(Number(format.duration) - 46) < 0.05)
   assert.ok(Number(format.size) < 10_000_000)
   if (mp4) {
+    assert.equal(picture.profile, 'High')
+    assert.equal(picture.nb_frames, '1380')
+    assert.equal(sound.profile, 'LC')
     const data = readFileSync(file)
     assert.ok(data.indexOf('moov') > 0 && data.indexOf('moov') < data.indexOf('mdat'))
   }
-  const sheet = mode === 'portrait' ? 'scale=228:406,tile=7x4' : 'scale=400:225,tile=4x7'
+  const sheet = mode === 'portrait' ? 'scale=216:384,tile=8x4' : 'scale=384:216,tile=4x8'
   const args = [
     '-hide_banner',
     '-xerror',
@@ -53,18 +58,15 @@ function verify(mode, mp4) {
     '-f',
     'null',
     '-',
+    '-an',
+    '-vf',
+    'select=' + select + ',' + sheet,
+    '-frames:v',
+    '1',
+    '-q:v',
+    '2',
+    sheets + '/' + name + '.jpg',
   ]
-  if (mp4)
-    args.push(
-      '-an',
-      '-vf',
-      'select=' + select + ',' + sheet,
-      '-frames:v',
-      '1',
-      '-q:v',
-      '2',
-      sheets + '/' + mode + '.jpg',
-    )
   const { status, stderr } = spawnSync('ffmpeg', args, { encoding: 'utf8' })
   assert.equal(status, 0, stderr.slice(-1500))
   assert.ok(!stderr.includes('black_start:'), name + ' contains black frames')
@@ -93,6 +95,34 @@ function verify(mode, mp4) {
 for (const mode of modes) for (const mp4 of [true, false]) verify(mode, mp4)
 console.log('Review decoded frames in', sheets)
 
+// Check the browser's WebVTT parser and keep the last guess spoiler-free.
+async function checkCaptions(page) {
+  const track = page.locator('track')
+  const vtt = readFileSync(new URL('en.vtt', folder), 'utf8')
+  await track.evaluate((el, text) => {
+    el.track.mode = 'hidden'
+    el.src = URL.createObjectURL(new Blob([text], { type: 'text/vtt' }))
+  }, vtt)
+  await page.waitForFunction(() => document.querySelector('track').readyState >= 2, undefined, {
+    timeout: 5000,
+  })
+  const lines = await track.evaluate((el) => {
+    URL.revokeObjectURL(el.src)
+    if (el.readyState !== 2) throw new Error('Cannot read English captions')
+    const cues = Array.from(el.track.cues)
+    return [3.5, 4.8, 24, 37.55, 38.3].map((t) =>
+      cues.filter((cue) => cue.startTime <= t && t < cue.endTime).map((cue) => cue.text),
+    )
+  })
+  assert.deepEqual(lines, [
+    ['Choose your overs.\nQuick play · 1 over each'],
+    ['You call odd.'],
+    ['One over here. Six balls each.'],
+    [],
+    ['Mira guessed six.\nYou picked four!'],
+  ])
+}
+
 // Optional uninterrupted real-time playback with an installed H.264-capable Chrome.
 // Alternate audible and muted cuts, one of each at a time.
 if (process.argv.includes('--play')) {
@@ -104,8 +134,11 @@ if (process.argv.includes('--play')) {
           const muted = pass === j
           const page = await browser.newPage()
           await page.goto(new URL('transcript.txt', folder).href)
-          await page.setContent('<video controls src="' + mode + '.mp4"></video>')
+          await page.setContent(
+            '<video controls src="' + mode + '.mp4"><track srclang="en"></video>',
+          )
           const video = page.locator('video')
+          await checkCaptions(page)
           await video.evaluate((v, m) => {
             v.muted = m
             return v.play()

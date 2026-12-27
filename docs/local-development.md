@@ -23,7 +23,7 @@ Open [One Wicket](http://localhost:5173/) after both Vite and Wrangler are ready
 3. Click **Casual Match** in both windows. The first player in the queue calls odd or even. Try Even, then pick 6 and 2. The first player can choose **Bat first**.
 4. Pick 6 against 1 for a six, then 3 against 3 for a wicket. During the next innings the second player needs 7. Score 4 against 1, then match 5s. Both screens should show a two-run win for the first player.
 5. Request **Rematch** and accept in the other window. Refresh one window after selecting a ball. Its pick stays locked while the other player sees only that a pick was made. To test a longer interruption, close that window and reopen its room URL in the same browser profile within 20 seconds.
-6. Exit and return both players to the lobby. Select **Play a Friend** and **Create room**. Paste the invitation into the other session or type the eight-character code on its friend screen. Choose **Join**. The host calls the toss.
+6. Exit and return both players to the lobby. For a quick private match, use **Play a Friend** → **Create room**. For a series, first open **Match setup** → **3** → **Customize each match**. Choose 1, 2 and 5 overs, then **Apply format** → **Create room**. Paste the link into the other session or type the code on its friend screen and choose **Join**. Review the schedule and choose **Accept & play**. The host calls the toss. For a decider, split the first two wins, choosing **Next match** on both screens between games.
 7. From the lobby select **Practice with Bot** for a local game. You can run just the web app with `pnpm dev:web` and no Worker.
 
 ## LAN

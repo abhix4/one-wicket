@@ -16,9 +16,9 @@ const temp = mkdtempSync(tmpdir() + '/four-to-win-')
 const review = process.argv.includes('--proof')
 const remix = process.argv.includes('--remix')
 const proof = [
-  1.7, 3.99, 5.5, 7.5, 9.85, 10.9, 11.95, 13.29, 14.6, 15.97, 17.39, 18.64, 19.61, 20.5, 22.35,
-  24.44, 26.2, 27.45, 29.98, 32.6, 33.6, 35.34, 36.7, 38.3, 39.31, 40.38, 42, 44.98, 37.37, 37.5,
-  37.56, 37.6, 37.65, 37.72, 37.9, 39.47,
+  1.7, 2.48, 2.86, 3.53, 4.86, 5.91, 7.5, 9.85, 10.9, 11.95, 13.29, 14.6, 15.97, 17.39, 18.64,
+  19.61, 20.5, 22.35, 24.44, 26.2, 27.45, 29.98, 32.6, 33.6, 35.34, 36.7, 38.3, 39.31, 40.38, 42,
+  44.98, 37.37, 37.5, 37.56, 37.6, 37.65, 37.72, 37.9, 39.47, 5.1, 10.44, 34.92, 36.33,
 ]
 const modes = ['landscape', 'portrait']
 
@@ -57,7 +57,7 @@ try {
   await page.addScriptTag({ content: bundle[0].output[0].code })
   const { duration, fps, rate } = await page.evaluate(async (assets) => Film.prepare(assets), {
     balls: Array.from({ length: 7 }, (_, j) =>
-      readFileSync(web + 'public/pick-' + j + '.svg', 'utf8'),
+      readFileSync(web + 'src/assets/pick-' + j + '.svg', 'utf8'),
     ),
     font: readFileSync(
       web + 'node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2',

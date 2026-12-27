@@ -462,6 +462,13 @@ dialog.practice-dialog {
   text-align: right;
   font-size: clamp(24px, 4cqh, 36px);
 }
+.line-score .innings-overs + b {
+  flex-basis: 2em;
+  white-space: nowrap;
+}
+.scorecard:has(.innings-overs) .line-score b {
+  line-height: 1.1;
+}
 .card-foot {
   border-top: 1px solid #fff9e829;
   margin-top: 1cqh;
@@ -510,6 +517,9 @@ dialog.practice-dialog {
   }
 }
 @media (max-width: 780px) {
+  .match-bar {
+    gap: 10px;
+  }
   .match-bar .brand {
     display: none;
   }

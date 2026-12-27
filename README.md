@@ -4,9 +4,9 @@
 
 [How to play](#how-to-play) · [Run locally](#local-development) · [Configure hosting](#environment-variables) · [Project structure](#project-structure) · [Contribution guidelines](#contribution-guidelines)
 
-![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/review/after/desktop-lobby.jpg)
+![One Wicket lobby with three numbered cricket balls, a floodlit stadium and the three playable match modes](docs/review/series/desktop-lobby.jpg)
 
-[Mobile view](docs/review/after/phone-lobby.jpg) · [Four to win](apps/web/public/tutorial/landscape.mp4) · [Two-player reconnect](docs/review/duel.mp4) · [Before and after](docs/review/README.md)
+[Mobile view](docs/review/series/phone-lobby.jpg) · [Four to win](apps/web/public/tutorial/landscape.mp4) · [Two-player reconnect](docs/review/series/duel.mp4) · [Before and after](docs/review/README.md)
 
 ## How to play
 
@@ -15,16 +15,24 @@
 | Mode | Get started |
 | --- | --- |
 | **Practice with Bot** | Pick Chotu (Easy), Sunny (Medium), or Blaze (Hard). Play at your own pace. |
-| **Play a Friend** | Select **Create room** and share the link or eight-character code. Your friend can open the link or enter the code and select **Join**. Invitations last 15 minutes. |
-| **Casual Match** | Join the queue to play another guest. You can switch to bot practice at any time. A missed connection before the toss puts the waiting guest back in the queue. |
+| **Play a Friend** | Select **Create room** and share the link or eight-character code. Your friend opens the link or enters the code, reviews the schedule and selects **Accept & play**. Invitations last 15 minutes. |
+| **Casual Match** | Join the queue for another guest with the same format. You can switch to bot practice or explicitly choose Quick play after eight seconds. A missed connection before the toss puts the waiting guest back in the queue. |
 
-Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot-picker.png). Ranked matches are still in preview, and the leaderboard uses [sample players](apps/web/src/features/lobby/fixtures.ts).
+Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot-picker.png).
+
+### Choose the format
+
+**Quick play** starts a single match with one over each. Open **Match setup** beside a starting action for 1–20 overs per innings and a single match or a series of 3, 5 or 7. Each over has six balls. A score of 1.1 overs means seven balls. Select the over count on the pitch to review earlier overs in a longer game.
+
+- **Best of** stops as soon as either player wins a majority. **Play all matches** uses the full schedule, even if the winner is already certain.
+- In practice or a friend room, open **Customize each match** to set different overs. Try 1, 2 and 5 in a best of three. The decider is played only at 1–1. **Apply to all** copies the first match’s overs. **Reset** restores Quick play.
+- The host locks the schedule when creating the room. Between matches both players choose **Next match**. **Play series again** starts a new series with the same settings and no wins. **Change format** creates a new invitation or queue request online.
 
 ### Play a round
 
 1. **Call the toss.** One player calls **Odd** or **Even**. Both pick a number. If the sum matches the call, the caller wins. Otherwise, the other player wins. The winner chooses **Bat first** or **Bowl first**.
 2. **Pick in secret.** Tap or click a ball, or press **1–6**. Hover or focus to preview a number. Once you select it, your pick locks until both players have chosen.
-3. **Score or take a wicket.** If the numbers differ, the batter scores their own number. If they match, the batter scores zero on that ball and the innings ends. Each side gets up to six balls and one wicket.
+3. **Score or take a wicket.** If the numbers differ, the batter scores their own number. If they match, the batter scores zero on that ball and the innings ends. Each side gets the same ball allowance and one wicket.
 4. **Switch roles and chase.** The second batter wins as soon as they beat the first score. If they finish below it, the first batter wins.
 5. **Break a tie.** Each player gets one ball. The player who just chased bats first. Repeat until one player scores more.
 
@@ -32,7 +40,7 @@ Open **Guest profile** to choose a nickname and [mascot](docs/screenshots/mascot
 
 You bat and pick **6** while the bowler picks **4**. You score six runs. On the next ball, you both pick **3**. You’re out for six, so your opponent needs **7** to win.
 
-To try a delivery, open **How to play** in the lobby. In the [batting example](docs/review/after/phone-tutorial.jpg), the bowler has picked **3**. Pick **3** to see a wicket or any other number to score.
+To try a delivery, open **How to play** in the lobby. In the [batting example](docs/review/series/phone-tutorial.jpg), the bowler has picked **3**. Pick **3** to see a wicket or any other number to score.
 
 **Four to win** is a 46-second tutorial. Press the gold play button for the [landscape](apps/web/public/tutorial/landscape.mp4) or [portrait](apps/web/public/tutorial/portrait.mp4) cut. The first play chooses the orientation and codec. Rotating keeps the current film and position. Use the player controls to pause, seek and enter fullscreen. English [captions](apps/web/public/tutorial/en.vtt) and a [transcript](apps/web/public/tutorial/transcript.txt) are available inside the dialog.
 
@@ -41,8 +49,8 @@ To try a delivery, open **How to play** in the lobby. In the [batting example](d
 <details>
 <summary>Match timers, reconnecting, rematches and preferences</summary>
 
-- **Multiplayer** gives you 10 seconds to call the toss or choose a role and 12 seconds to pick a number. A missed turn triggers an automatic choice. Three consecutive misses forfeit the match.
-- **Reconnect** by reopening the room link in the same browser profile. You have up to 20 seconds per interruption and 40 seconds total per match. A locked pick stays locked. Both guests must agree to a rematch.
+- **Multiplayer** gives you 10 seconds to call the toss or choose a role and 12 seconds to pick a number. A missed turn triggers an automatic choice. Three consecutive misses forfeit the match or unfinished series.
+- **Reconnect** by reopening the room link in the same browser profile. You have up to 20 seconds per interruption and 40 seconds total per match. A locked pick stays locked. Both guests must agree to a rematch. Leaving or running out of grace during a series concedes it. Completed scorecards stay on the result screen.
 - **Practice** lets you skip the innings break with **Continue**. Press **Escape** or select **Exit** to pause for confirmation. **Play again** starts a fresh toss. You can opt in to tracking wins and losses per bot on this device.
 - **Sound** toggles effects in the lobby and matches. The browser remembers this setting. The game respects your device’s reduced motion preference.
 

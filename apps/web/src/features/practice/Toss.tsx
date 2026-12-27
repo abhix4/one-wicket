@@ -1,5 +1,7 @@
-import { motion } from 'motion/react'
+import { ballIcon } from '../../assets/ballIcon'
+import { m as motion } from 'motion/react'
 import type { Match } from './controller'
+import { SeriesProgress } from './SeriesProgress'
 import bat from '../../assets/bat.svg'
 
 function Coin({ odd }: { odd: boolean }) {
@@ -52,6 +54,7 @@ export function Toss({ match: m }: { match: Match }) {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
     >
+      <SeriesProgress match={m} />
       {!toss ? (
         <>
           <p className="kicker">The toss</p>
@@ -86,8 +89,8 @@ export function Toss({ match: m }: { match: Match }) {
       ) : (
         <>
           <div className="equation">
-            <img src={'/pick-' + toss.moves[0] + '.svg'} alt={String(toss.moves[0])} /> +{' '}
-            <img src={'/pick-' + toss.moves[1] + '.svg'} alt={String(toss.moves[1])} /> = {toss.sum}
+            <img src={ballIcon(toss.moves[0])} alt={String(toss.moves[0])} /> +{' '}
+            <img src={ballIcon(toss.moves[1])} alt={String(toss.moves[1])} /> = {toss.sum}
           </div>
           <p className="kicker">{toss.parity} wins!</p>
           <h1>{toss.winner === 0 ? 'You won the toss!' : bot.name + ' won the toss!'}</h1>

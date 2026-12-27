@@ -56,3 +56,16 @@ it('medium recognizes a repeated shot and hard adapts to a final-ball chase', ()
   expect(sixes).toBeGreaterThan(350)
   expect(sixes).toBeLessThan(500)
 })
+
+it('hard treats six needed off seven differently from six needed on the last ball', () => {
+  const history = Array.from({ length: 5 }, () => resolve(1, [1, 2]))
+  const chase: Innings = { ...first, batter: 1, history, score: 10, target: 16 }
+  const sample = (limit: number) => {
+    const rng = seeded(321)
+    return Array.from({ length: 500 }, () => decide('Hard', [{ ...chase, limit }], rng)).filter(
+      (n) => n === 6,
+    ).length
+  }
+  expect(sample(6)).toBeGreaterThan(350)
+  expect(sample(12)).toBeLessThan(250)
+})

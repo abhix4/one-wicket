@@ -1,23 +1,27 @@
 import { other, transition, type Seat } from '@one-wicket/game-engine'
 import { timing as t, type ClientEvent, type Update } from '@one-wicket/shared'
-import { schedule, start, pick, type Room } from './state'
+import { agrees, between, schedule, start, pick, type Room } from './state'
 
 // Socket ownership, sync requests and departures are handled by GameRoom.
 // This is the same authoritative command path used by the virtual-clock tests.
 export function command(r: Room, s: Seat, e: ClientEvent, now: number): Update | 'STALE' {
-  if (!('matchId' in e) || e.matchId !== r.matchId || !r.sessions[s]) return 'STALE'
-  const { actionId, matchId, ...intentFields } = e
+  if (!('matchId' in e) || e.matchId !== r.matchId || !agrees(r, e.seriesId) || !r.sessions[s])
+    return 'STALE'
+  const { actionId, matchId, seriesId, ...intentFields } = e
   const intent = JSON.stringify(intentFields)
   const accepted = r.actions.find((a) => a.id === actionId)
   if (accepted) return accepted.seat === s && accepted.intent === intent ? 'STATE_SYNC' : 'STALE'
 
   const g = r.game
   let event: Update
-  if (r.status === 'WAITING' && e.type === 'PLAYER_READY') {
+  if (
+    (r.status === 'WAITING' && e.type === 'PLAYER_READY') ||
+    (between(r) && e.type === 'NEXT_MATCH')
+  ) {
     if (r.ready[s]) return 'STATE_SYNC'
     r.ready[s] = true
     event = r.ready.every(Boolean) && r.sessions.every(Boolean) ? start(r, now) : 'PLAYER_READY'
-  } else if (r.status === 'COMPLETE' && r.notice !== 'left') {
+  } else if (r.status === 'COMPLETE' && !between(r) && r.notice !== 'left') {
     if (e.type === 'REQUEST_REMATCH' && r.offer === null) {
       r.offer = s
       r.notice = null
@@ -33,7 +37,7 @@ export function command(r: Room, s: Seat, e: ClientEvent, now: number): Update |
       r.sessions[other(s)] &&
       (e.type === 'ACCEPT_REMATCH' || e.type === 'REQUEST_REMATCH')
     ) {
-      event = start(r, now, true)
+      event = start(r, now)
     } else return 'STALE'
   } else if (r.status === 'PLAYING' && r.deadline !== null && now < r.deadline) {
     if (e.type === 'CHOOSE_ODD_EVEN' && s === 0 && g.phase === 'CALL') {
@@ -54,10 +58,12 @@ export function command(r: Room, s: Seat, e: ClientEvent, now: number): Update |
     r.missed[s] = 0
   } else return 'STALE'
 
-  // An accepted rematch already replaced the match ID and emptied the log.
+  // A fresh toss in another match already replaced the ID and emptied the log.
   if (matchId === r.matchId) {
     r.actions.push({ id: actionId, seat: s, intent })
-    if (r.actions.length > 128) r.actions.shift()
+    // Two decisions per delivery from both innings plus toss, role and
+    // readiness. Cover a full 20-over game while bounding repeated tiebreaks.
+    if (r.actions.length > 512) r.actions.shift()
   }
   return event
 }

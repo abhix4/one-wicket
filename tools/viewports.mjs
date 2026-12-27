@@ -97,7 +97,7 @@ try {
       })
     }
   }
-  await inspect('lobby', '.guest,.hamburger,.match,.speaker,.ranked,.learn,.main-nav button')
+  await inspect('lobby', '.guest,.hamburger,.match,.speaker,.learn,.main-nav button')
   await act('How to play')
   await page.locator('.poster').waitFor()
   await inspect('guide', '.poster,.try-last,.close')

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -60,7 +61,10 @@ test('bat first, boundaries, defend, rematch, lose, switch opponents and exit', 
   await expect(page.locator('.instruction h2')).toHaveText('Choose your shot')
   await expect(page.locator('.over [aria-current]')).toHaveAccessibleName('Ball 1, Current')
   await button(page, 'Pick 2').hover()
-  await expect(page.locator('.seat-0 img')).toHaveAttribute('src', '/pick-2.svg')
+  const expectedIcon =
+    'data:image/svg+xml,' +
+    encodeURIComponent(readFileSync('apps/web/src/assets/pick-2.svg', 'utf8'))
+  await expect(page.locator('.seat-0 img')).toHaveAttribute('src', expectedIcon)
   await play(page, 6, 'PICK', 'key')
   await expect(page.locator('.seat-0 img')).toHaveCount(0)
   await expect(page.locator('.over [aria-current]')).toHaveAccessibleName('Ball 2, Current')
@@ -283,4 +287,104 @@ test('all six selectors and the scoreboard stay inside the viewport', async ({ p
     }
     expect(await page.evaluate(() => document.body.scrollHeight)).toBe(height)
   }
+})
+
+test('offline Play all keeps the target past the sixth ball and counts three matches exactly once', async ({
+  page,
+}) => {
+  test.setTimeout(50000)
+  const requests: string[] = []
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.startsWith('/api/')) requests.push(r.method())
+  })
+  await page.addInitScript(() => {
+    Math.random = () => 0.55
+  })
+  const zero = new Date('2026-12-27T00:00:00Z')
+  await page.clock.install({ time: zero })
+  await page.clock.pauseAt(new Date(+zero + 60000))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const click = (name: string) => button(page, name).click()
+  await click('Practice with Bot')
+  await page.getByRole('checkbox').check()
+  await page.context().setOffline(true)
+  await click('Match setup')
+  const setup = page.getByRole('dialog', { name: 'Match setup' })
+  await expect(button(page, 'Best of')).toHaveCount(0)
+  await click('7')
+  await expect(setup).toContainText('First to 4 wins')
+  await click('20 overs')
+  await expect(button(page, 'Increase Overs per innings')).toBeDisabled()
+  await click('Customize each match')
+  const custom = (i: number) => page.getByLabel('Match ' + i + ' overs', { exact: true })
+  await custom(7).selectOption('13')
+  await click('5')
+  await expect(setup).toContainText('First to 3 wins')
+  await click('7')
+  await expect(custom(7)).toHaveValue('20')
+  await click('3')
+  await expect(setup).toContainText('First to 2 wins')
+  await expect(setup.locator('li')).toHaveCount(3)
+  await custom(1).selectOption('2')
+  await setup.getByRole('button', { name: /Apply to all/ }).click()
+  await expect(custom(3)).toHaveValue('2')
+  await expect(setup).toContainText('Up to 12 balls per player per match')
+  await custom(2).selectOption('20')
+  await click('Play all matches')
+  await expect(setup).not.toContainText('If needed')
+  await click('Apply format')
+  await click('Easy')
+  await state(page, 'CALL')
+  await start(page, 'Bowl')
+  const icons = page.locator('.shot img')
+  await expect(icons).toHaveCount(6)
+  await expect
+    .poll(() =>
+      icons.evaluateAll((images) =>
+        images.every((img) => (img as HTMLImageElement).naturalWidth > 0),
+      ),
+    )
+    .toBe(true)
+  await play(page, 1)
+  await play(page, 1)
+  await play(page, 4, 'BREAK')
+  await click('Continue')
+  for (let i = 1; i <= 7; i++) {
+    await play(page, 1)
+    await expect(page.locator('.runs strong')).toHaveText(String(i))
+    if (i >= 5)
+      await expect(page.locator('.overs')).toContainText(['0.5', '1.0', '1.1'][i - 5] + ' / 2 ov')
+  }
+  await expect(page.locator('.over li')).toHaveCount(6)
+  await click('Over history')
+  await expect(page.locator('.past-over')).toHaveCount(3)
+  await page.keyboard.press('3')
+  await page.keyboard.press('Escape')
+  await state(page, 'PICK')
+  await play(page, 2, 'COMPLETE')
+  await expect(page.getByTestId('series-tally')).toHaveText('You lead 1–0')
+  await click('Next match')
+  await start(page, 'Bowl')
+  await expect(page.locator('.overs')).toContainText('0.0 / 20 ov')
+  await play(page, 4, 'BREAK')
+  await click('Continue')
+  await play(page, 1, 'COMPLETE')
+  await expect(page.getByTestId('series-tally')).toHaveText('You lead 2–0')
+  await click('Next match')
+  await start(page, 'Bat')
+  await play(page, 4, 'BREAK')
+  await click('Continue')
+  await play(page, 1, 'COMPLETE')
+  await expect(page.getByRole('heading', { name: 'You won the series!' })).toBeFocused()
+  await expect(page.getByTestId('series-tally')).toHaveText('Final score 2–1')
+  await expect(page.locator('.series-card tbody')).toHaveCount(3)
+  await click('Play series again')
+  await state(page, 'CALL')
+  await expect(page.locator('.series-progress')).toContainText('Series tied 0–0')
+  await click('Exit match')
+  await click('Leave series')
+  await click('Practice with Bot')
+  await expect(page.locator('.practice-total')).toHaveText('2W · 1L')
+  expect(requests).toEqual([])
 })

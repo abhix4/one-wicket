@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { quickPlay, validFormat, type Format } from '@one-wicket/game-engine'
 import type { Player, Profile } from '@one-wicket/shared'
 import {
   decode,
@@ -16,7 +17,13 @@ type Entry = {
   joined: number | null
   created: number
   assigned?: string
+  format?: Format
   recent?: string[]
+}
+type Reservation = { format: Format } | { code: string; seriesId?: string }
+function queueKey(f: Format = quickPlay()) {
+  // Casual schedules are validated as uniform on entry.
+  return [f.matches, f.finish, f.overs[0]].join('/')
 }
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const names = [
@@ -92,24 +99,33 @@ export class Matchmaker extends DurableObject<Bindings> {
     if (this.kv.get(owner(id)) === code) this.kv.delete(owner(id))
     return null
   }
-  private async create(a: Player, b?: Player): Promise<SeatResult> {
+  private async create(format: Format, a: Player, b?: Player): Promise<SeatResult> {
     for (let i = 0; i < 5; i++) {
       const code = Array.from({ length: 8 }, () => alphabet[random(32)]).join('')
-      if (await roomFor(this.env, code).create(code, a, b)) return { code }
+      if (await roomFor(this.env, code).create(code, a, b, format)) return { code }
     }
     return { error: 'UNAVAILABLE' }
   }
+  private allowed(id: string, ip: string) {
+    return this.limit('join:' + ip, 100) && this.limit('try:' + id, 20)
+  }
+  async preview(id: string, ip: string, code: string) {
+    if (!this.allowed(id, ip)) return { error: 'RATE' as const }
+    return roomFor(this.env, code).preview(id)
+  }
   // Serialize both admission paths, including the room reservation RPC.
   // GameRoom never calls back into this object while an admission is pending.
-  reserve(player: Player, ip: string, code?: string): Promise<SeatResult> {
+  reserve(player: Player, ip: string, request: Reservation): Promise<SeatResult> {
     return this.ctx.blockConcurrencyWhile(async () => {
-      if (!this.limit('join:' + ip, 100) || !this.limit('try:' + player.id, 20))
-        return { error: 'RATE' }
+      if (!this.allowed(player.id, ip)) return { error: 'RATE' }
       if (this.waiting().some((s) => entry(s).player.id === player.id))
         return { error: 'DUPLICATE' }
       const existing = await this.active(player.id)
-      if (existing && code !== existing) return { error: 'BUSY' }
-      const result = code ? await roomFor(this.env, code).join(player) : await this.create(player)
+      if (existing && (!('code' in request) || request.code !== existing)) return { error: 'BUSY' }
+      const result =
+        'code' in request
+          ? await roomFor(this.env, request.code).join(player, request.seriesId)
+          : await this.create(request.format, player)
       if ('code' in result) this.kv.put(owner(player.id), result.code)
       return result
     })
@@ -128,17 +144,24 @@ export class Matchmaker extends DurableObject<Bindings> {
   webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const e = decode(raw)
     if (!e || (e.type !== 'JOIN_QUEUE' && e.type !== 'LEAVE_QUEUE')) return reject(ws)
+    const format = e.type === 'JOIN_QUEUE' ? (e.format ?? quickPlay()) : null
+    if (format && !validFormat(format, true)) return reject(ws)
+    const intent = format ? queueKey(format) : 'leave'
     return this.ctx.blockConcurrencyWhile(async () => {
       const me = entry(ws)
       // A delayed duplicate cancel must not remove a later ticket. Report the
       // current assignment on a retry without mutating the queue again.
-      if (me.recent?.includes(e.actionId)) {
+      const previous = me.recent?.find((s) => s.startsWith(e.actionId))
+      const decision = e.actionId + ':' + intent
+      if (previous) {
+        // Pre-format tickets persisted only the action ID.
+        if (previous !== decision && previous !== e.actionId) return reject(ws, 'STALE')
         if (me.assigned) return send(ws, { type: 'MATCH_FOUND', code: me.assigned })
         if (me.joined !== null) return send(ws, { type: 'QUEUE_JOINED', since: me.joined })
         return send(ws, { type: 'QUEUE_LEFT' })
       }
-      me.recent = [...(me.recent ?? []).slice(-15), e.actionId]
-      if (e.type === 'LEAVE_QUEUE') {
+      me.recent = [...(me.recent ?? []).slice(-15), decision]
+      if (!format) {
         if (me.assigned) await roomFor(this.env, me.assigned).leave(me.player.id)
         delete me.assigned
         me.joined = null
@@ -157,12 +180,15 @@ export class Matchmaker extends DurableObject<Bindings> {
       if (await this.active(me.player.id)) return reject(ws, 'BUSY')
       if (ws.readyState !== WebSocket.OPEN) return
       me.joined = Date.now()
+      me.format = format
       ws.serializeAttachment(me)
       send(ws, { type: 'QUEUE_JOINED', since: me.joined })
-      const first = queue.find((s) => s.readyState === WebSocket.OPEN)
+      const first = queue.find(
+        (s) => s.readyState === WebSocket.OPEN && queueKey(entry(s).format) === intent,
+      )
       if (!first) return
       const peer = entry(first)
-      const result = await this.create(peer.player, me.player)
+      const result = await this.create(format, peer.player, me.player)
       if ('error' in result) {
         me.joined = null
         ws.serializeAttachment(me)

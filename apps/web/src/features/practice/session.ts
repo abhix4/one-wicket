@@ -1,15 +1,25 @@
-import { reset, transition, type Action, type Game } from '@one-wicket/game-engine'
+import {
+  createSeries,
+  recordResult,
+  type Series,
+  reset,
+  transition,
+  type Action,
+  type Game,
+} from '@one-wicket/game-engine'
 import { decide, type Difficulty, type Random } from './bot'
 
 export interface Session {
+  series: Series
   level: Difficulty
   game: Game
   delay: number
   botRole: 'Bat' | 'Bowl'
 }
-export const begin = (level: Difficulty): Session => ({
+export const begin = (level: Difficulty, series = createSeries()): Session => ({
+  series,
   level,
-  game: reset(),
+  game: reset(series.format.overs[series.index]),
   delay: 0,
   botRole: 'Bat',
 })
@@ -30,6 +40,8 @@ export function update(s: Session, action: Action, random: Random): Session {
   if (game.phase === 'ROLE' && game.toss?.winner === 1) {
     return { ...s, game, botRole: random() < 0.55 ? 'Bat' : 'Bowl' }
   }
+  if (game.phase === 'COMPLETE')
+    return { ...s, game, series: recordResult(s.series, s.series.matchId, game) }
   return { ...s, game }
 }
 // Used by deterministic browser tests on the development server.

@@ -63,6 +63,23 @@ try {
         await page.keyboard.press('Enter')
       }
       await key('Practice with Bot')
+      await key('Match setup')
+      await key('5')
+      if (kind === chromium) {
+        const selected = button('5')
+        const background = () => selected.evaluate((el) => getComputedStyle(el).backgroundColor)
+        const resting = await background()
+        await selected.hover()
+        assert.equal(await background(), resting, 'Keep selected option contrast on hover')
+      }
+      await key('3 overs')
+      assert.match(await page.locator('.setup-banner').innerText(), /18 balls/)
+      await key('Customize each match')
+      await key('Increase Match 3 overs')
+      assert.equal(await page.getByLabel('Match 3 overs', { exact: true }).inputValue(), '4')
+      await key('Reset')
+      await key('Apply format')
+      assert.match(await button('Match setup').innerText(), /Quick play/)
       await key('Easy')
       await key('Even')
       await key('Pick 4')
@@ -108,7 +125,7 @@ try {
       console.log(
         kind.name(),
         browser.version(),
-        'keyboard practice, film, captions, seek and close',
+        'keyboard setup, practice, film, captions, seek and close',
         [...new Set(sources)],
         'errors',
         errors,

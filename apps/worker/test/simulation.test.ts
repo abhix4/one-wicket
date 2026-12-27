@@ -1,5 +1,5 @@
 import { assert, it } from 'vitest'
-import { other, type Ball, type Seat } from '@one-wicket/game-engine'
+import { createSeries, other, quickPlay, type Ball, type Seat } from '@one-wicket/game-engine'
 import { timing, type ClientEvent, type Snapshot, type Update } from '@one-wicket/shared'
 import { connect, disconnect, duePhase, initial, seats, view } from '../src/state'
 import { command } from '../src/commands'
@@ -19,7 +19,9 @@ function simulate(seed: number, trace: string[]) {
   const draw = randomSource(seed)
   const player = (name: string) => ({ name, avatar: 'player' as const, id: crypto.randomUUID() })
   let now = 0
-  let room = initial('SEEDAAAA', player('Host'), player('Guest'), now)
+  const overs = [1, 2, 3, 5, 10, 20][(seed - 1) % 6]
+  const format = { ...quickPlay(), overs: [overs] }
+  let room = initial('SEEDAAAA', player('Host'), player('Guest'), now, createSeries(format))
   const scored = new Set<string>()
   const clients: (Snapshot | undefined)[] = []
   const mail: { at: number; socket: string; state: Snapshot }[] = []
@@ -110,7 +112,7 @@ function simulate(seed: number, trace: string[]) {
     assert.equal(room.remaining, null)
   }
   function ids() {
-    return { matchId: room.matchId, actionId: crypto.randomUUID() }
+    return { seriesId: room.series.id, matchId: room.matchId, actionId: crypto.randomUUID() }
   }
   function commit(s: Seat, event: ClientEvent) {
     const result = command(room, s, event, now)
@@ -142,7 +144,8 @@ function simulate(seed: number, trace: string[]) {
   commit(0, { type: 'CHOOSE_ODD_EVEN', call, ...ids() })
   let old: ClientEvent | undefined
   while (room.status !== 'COMPLETE') {
-    if (room.version > 300 || room.status === 'CLOSED') throw Error('Game did not converge')
+    if (room.version > 200 + overs * 120 || room.status === 'CLOSED')
+      throw Error('Game did not converge')
     const g = room.game
     if (g.phase === 'ROLE') {
       const role = draw(2) ? 'Bat' : 'Bowl'
@@ -181,8 +184,18 @@ function simulate(seed: number, trace: string[]) {
   const final = room.game.innings.at(-1)!
   assert.equal(room.game.winner, final.score >= final.target! ? final.batter : other(final.batter))
   const prior = room.matchId
+  const seriesId = room.series.id
+  assert.equal(room.series.winner, room.game.winner)
+  assert.equal(room.series.cards.length, 1)
+  assert.equal(room.series.cards[0].matchId, prior)
+  assert.equal(room.game.innings[0].limit, overs * 6)
+  assert.equal(room.game.innings[1].limit, overs * 6)
   for (const s of seats) commit(s, { type: 'REQUEST_REMATCH', ...ids() })
   assert.notEqual(room.matchId, prior)
+  assert.notEqual(room.series.id, seriesId)
+  assert.deepEqual(room.series.format, format)
+  assert.deepEqual(room.series.cards, [])
+  assert.deepEqual(room.series.wins, [0, 0])
   assert.equal(command(room, 0, old!, now), 'STALE')
   assert.equal(room.status, 'STARTING')
   assert.equal(room.actions.length, 0)

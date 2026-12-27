@@ -2,7 +2,14 @@ import { Hono } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
-import { profileSchema, codeSchema, type Player } from '@one-wicket/shared'
+import {
+  profileSchema,
+  codeSchema,
+  formatSchema,
+  seriesSchema,
+  type Player,
+} from '@one-wicket/shared'
+import { quickPlay } from '@one-wicket/game-engine'
 import { type Bindings, directory, roomFor, internalRequest } from './common'
 export { GameRoom } from './GameRoom'
 export { Matchmaker } from './Matchmaker'
@@ -69,21 +76,63 @@ api.put('/api/guest', async (c) => {
   const player = await directory(c.env).edit(getCookie(c, cookie)!, profile.data)
   return player ? c.json({ player }) : c.json({ error: 'SESSION' }, 401)
 })
+// Old Quick play clients send an empty body. A malformed or misspelled
+// setting must never silently select the default instead.
+function optionalBody(text: string, key: string): Record<string, unknown> | null {
+  if (!text) return {}
+  try {
+    const body = JSON.parse(text)
+    if (
+      body &&
+      typeof body === 'object' &&
+      !Array.isArray(body) &&
+      Object.keys(body).every((name) => name === key)
+    )
+      return body
+  } catch {
+    return null
+  }
+  return null
+}
 api.post('/api/rooms', async (c) => {
-  const created = await directory(c.env).reserve(c.get('guest'), c.get('ip'))
+  const body = optionalBody(await c.req.text(), 'format')
+  if (!body) return c.json({ error: 'INVALID' }, 400)
+  const format = formatSchema.safeParse(body.format === undefined ? quickPlay() : body.format)
+  if (!format.success) return c.json({ error: 'INVALID' }, 400)
+  const created = await directory(c.env).reserve(c.get('guest'), c.get('ip'), {
+    format: format.data,
+  })
   if ('error' in created) return c.json(created, 409)
   return c.json({ type: 'ROOM_CREATED', code: created.code })
+})
+api.get('/api/rooms/:code', async (c) => {
+  c.header('Cache-Control', 'private, no-store')
+  const code = codeSchema.safeParse(c.req.param('code'))
+  if (!code.success) return c.json({ error: 'MISSING' }, 404)
+  const preview = await directory(c.env).preview(c.get('guest').id, c.get('ip'), code.data)
+  return 'error' in preview ? c.json(preview, 409) : c.json(preview)
 })
 api.post('/api/rooms/:code/join', async (c) => {
   const code = codeSchema.safeParse(c.req.param('code'))
   if (!code.success) return c.json({ error: 'MISSING' }, 404)
-  const result = await directory(c.env).reserve(c.get('guest'), c.get('ip'), code.data)
+  const body = optionalBody(await c.req.text(), 'seriesId')
+  if (!body) return c.json({ error: 'INVALID' }, 400)
+  const agreed = seriesSchema.shape.id.optional().safeParse(body.seriesId)
+  if (!agreed.success) return c.json({ error: 'INVALID' }, 400)
+  const result = await directory(c.env).reserve(c.get('guest'), c.get('ip'), {
+    code: code.data,
+    seriesId: agreed.data,
+  })
   return 'error' in result ? c.json(result, 409) : c.json(result)
 })
 api.post('/api/rooms/:code/leave', async (c) => {
   const code = codeSchema.safeParse(c.req.param('code'))
   if (!code.success) return c.json({ error: 'MISSING' }, 404)
-  await roomFor(c.env, code.data).leave(c.get('guest').id, c.req.query('matchId'))
+  await roomFor(c.env, code.data).leave(
+    c.get('guest').id,
+    c.req.query('matchId'),
+    c.req.query('seriesId'),
+  )
   return c.json({ ok: true })
 })
 api.get('/api/ws/:channel', async (c) => {

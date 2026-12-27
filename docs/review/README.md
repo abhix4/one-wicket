@@ -1,121 +1,115 @@
-# One Wicket local review
+# One Wicket · local review
 
-Start with [the local preview](http://localhost:4173/) if the review servers are still running. To start fresh, run **`pnpm dev`** from the workspace root, then open [the lobby](http://localhost:5173/). Use Node 24 and pnpm 10.15.1. To reproduce the optimized preview, run `pnpm build:local` and then `DEV_WORKER_URL=http://127.0.0.1:8787 pnpm preview` with the local Worker running.
+Open [the optimized game](http://localhost:4173/) while the review servers are running. From a stopped checkout, run **`pnpm dev`** and open [the development lobby](http://localhost:5173/). Use a normal window and a private window. A localhost link stays on this computer. For a second device, use the [trusted LAN instructions](../local-development.md#lan).
 
-- **Learn** · How to play → Four to win → Try the last ball. Mira commits a number before the buttons appear. Pick 3 for a chance at a tie or 4–6 to try to win. Retry never changes practice stats.
-- **Invite** · Play a Friend → Create room. Paste the link into a private window or a different browser profile, then choose Join room. Two ordinary tabs share a seat. A localhost invitation stays on this computer. For another device on trusted Wi-Fi, follow the [LAN steps](../local-development.md#lan) and copy the invite from the LAN address.
-- **Play** · Have the host call Even. Choose 4 and 2, then Bat first. Try 3 against 2, then both choose 2. With the guest chasing 4, lock 4 on the guest and refresh. Once reconnected, bowl 6 on the host. Both players should see 4–3. Request and accept a rematch.
-- **Watch** · [Both clients through reconnect, reveal and result](duel.mp4) runs 7.16 seconds at 1680×844, 25 fps. A desktop Chromium page and a touch-emulated Chromium page used separate sessions against the local Worker. The recording uses the low-power SVG path with motion enabled. The picks swap sides because each player sees their own ball on the left. This silent QA clip contains no invitation, cookies or session keys.
+- **One over** · Select Practice with Bot → Easy, or Play a Friend → Create room. Paste the copied link into the other profile and select Accept & play.
+- **Decider** · Before creating a room, open Match setup → 3 → Customize each match. Set 1, 2 and 5 overs. Apply format, create the room and check the same schedule on the other screen. Split the first two wins and select Next match on both devices. Refresh after one player confirms. That vote should survive.
+- **Learn** · How to play → Four to win → Try the last ball. A different 4 beats 13. A different 3 ties it. A matching pick is out. The challenge leaves practice stats untouched.
 
-## Gallery
+## Visual review
 
-The existing home layout stayed in place. The first pass replaced the multicolor balls with a shared red print, simplified the pitch and made the six numbered balls the controls. The second pass addressed the weakest moments in a whole game. A locked pick stays private, the chase equation remains visible, flying bails mark the wicket, and a last-ball finish now says why the player won or lost. The first tie-break fits alongside both innings. Later rounds have a labeled, keyboard-scrollable scorecard.
+The comparison starts at `399f326`. The illustrated 3D and fallback balls, lobby composition, toss and impact sounds already worked there. The [earlier art review](initial.md) records their original development. The first pass here kept one-tap starts and added the format, over markers and current objective. The second pass fixed the tightest screens found during play.
 
-| Moment | Phone before | Phone after | Desktop before | Desktop after |
-| --- | --- | --- | --- | --- |
-| Lobby | [![Lobby phone before](before/phone-lobby.jpg)](before/phone-lobby.jpg) | [![Lobby phone after](after/phone-lobby.jpg)](after/phone-lobby.jpg) | [![Lobby desktop before](before/desktop-lobby.jpg)](before/desktop-lobby.jpg) | [![Lobby desktop after](after/desktop-lobby.jpg)](after/desktop-lobby.jpg) |
-| How to play | [![How to play phone before](before/phone-tutorial.jpg)](before/phone-tutorial.jpg) | [![How to play phone after](after/phone-tutorial.jpg)](after/phone-tutorial.jpg) | [![How to play desktop before](before/desktop-tutorial.jpg)](before/desktop-tutorial.jpg) | [![How to play desktop after](after/desktop-tutorial.jpg)](after/desktop-tutorial.jpg) |
-| First delivery | [![First delivery phone before](before/phone-play.jpg)](before/phone-play.jpg) | [![First delivery phone after](after/phone-play.jpg)](after/phone-play.jpg) | [![First delivery desktop before](before/desktop-play.jpg)](before/desktop-play.jpg) | [![First delivery desktop after](after/desktop-play.jpg)](after/desktop-play.jpg) |
-| Reveal | [![Reveal phone before](before/phone-reveal.jpg)](before/phone-reveal.jpg) | [![Reveal phone after](after/phone-reveal.jpg)](after/phone-reveal.jpg) | [![Reveal desktop before](before/desktop-reveal.jpg)](before/desktop-reveal.jpg) | [![Reveal desktop after](after/desktop-reveal.jpg)](after/desktop-reveal.jpg) |
-| Wicket | [![Wicket phone before](before/phone-out.jpg)](before/phone-out.jpg) | [![Wicket phone after](after/phone-out.jpg)](after/phone-out.jpg) | [![Wicket desktop before](before/desktop-out.jpg)](before/desktop-out.jpg) | [![Wicket desktop after](after/desktop-out.jpg)](after/desktop-out.jpg) |
-| Defend 6 | [![Defend 6 phone before](before/phone-defense.jpg)](before/phone-defense.jpg) | [![Defend 6 phone after](after/phone-defense.jpg)](after/phone-defense.jpg) | [![Defend 6 desktop before](before/desktop-defense.jpg)](before/desktop-defense.jpg) | [![Defend 6 desktop after](after/desktop-defense.jpg)](after/desktop-defense.jpg) |
-| Result | [![Result phone before](before/phone-result.jpg)](before/phone-result.jpg) | [![Result phone after](after/phone-result.jpg)](after/phone-result.jpg) | [![Result desktop before](before/desktop-result.jpg)](before/desktop-result.jpg) | [![Result desktop after](after/desktop-result.jpg)](after/desktop-result.jpg) |
+| Screen | Before | After |
+| --- | --- | --- |
+| Home | [Phone](series-before/phone-lobby.jpg) · [desktop](series-before/desktop-lobby.jpg) | [Phone](series/phone-lobby.jpg) · [desktop](series/desktop-lobby.jpg) |
+| First choice | [Phone](after/phone-play.jpg) · [desktop](after/desktop-play.jpg) | [Phone](series/phone-play.jpg) · [desktop](series/desktop-play.jpg) |
+| Delivery | [Baseline clip](series-before/reveal.mp4) | [Reveal, six and wicket](series/reveal.mp4) · [320 px WebGL](series/webgl.png) · [SVG](series/svg.png) |
+| Setup and tutorial | [Previous guide](after/phone-tutorial.jpg) | Setup on [phone](series/setup-390.jpg) and [desktop](series/setup-1440.jpg) · Guide on [phone](series/phone-tutorial.jpg) and [desktop](series/desktop-tutorial.jpg) |
+| Short landscape | [Toss](series-before/landscape-toss.png) · [split Decline label](series-before/landscape-replay.png) | [Countdown and overs](series/landscape-toss.jpg) · [replay offer](series/landscape-replay.jpg) |
+| 320 px stress test | [Crowded seven-game card](series-before/seven-320.jpg) · [impossible chase](series-before/long-320.jpg) | [Seven visible totals](series/seven-320.jpg) · [six to tie](series/long-320.jpg) |
+| Series | [Single result](after/phone-result.jpg) | [First ball](series/play-320.jpg) · [next match](series/next-390.jpg) · [2–0](series/result-568.jpg) · [desktop host](series/desktop-final.jpg) and [phone guest](series/phone-final.jpg) after 2–1 |
 
-[Original reveal clip](before/reveal.mp4) · [New reveal, six and wicket](after/reveal.mp4) · [320 px WebGL](after/webgl.png) · [320 px SVG](after/svg.png) · [Last ball](after/last-320x568.jpg) · [Landscape with safe insets](after/cutout-844x390.jpg) · Tie-break on [phone](after/tie-320.jpg), [short landscape](after/tie-568.jpg) and [desktop](after/tie-1024.jpg)
+The last-ball and seven-game stress panels use synthetic scores and a long name to check layout. The 2–1 result comes from two independently authenticated browsers. Each scorecard puts its own player first. [Side-by-side QA recording](series/duel.mp4) shows the disconnected guest, recovered choice, simultaneous reveal and opposite perspectives on the 4–3 finish. This silent 7.28-second recording uses the animated SVG path at 1680×844, 25 fps. A calibration frame after the clip aligns the captures by wall time.
 
 ## Four to win
 
-[Landscape MP4](../../apps/web/public/tutorial/landscape.mp4) · [Portrait MP4](../../apps/web/public/tutorial/portrait.mp4) · [Both posters and WebM alternatives](../../apps/web/public/tutorial/) · [Captions](../../apps/web/public/tutorial/en.vtt) · [Transcript](../../apps/web/public/tutorial/transcript.txt) · [Engine fixture](../../tools/tutorial/fixture.ts)
+[Landscape](../../apps/web/public/tutorial/landscape.mp4) and [portrait](../../apps/web/public/tutorial/portrait.mp4) use the [engine fixture](../../tools/tutorial/fixture.ts), original effects, a synthesized crowd and kinetic English text. No suitable local narrator was available. [Captions](../../apps/web/public/tutorial/en.vtt) and [transcript](../../apps/web/public/tutorial/transcript.txt) are available in the player. Run `pnpm tutorial` to render. See [the render guide](../../tools/tutorial/README.md) for dependencies, levels and exports.
 
-Regenerate with **`pnpm tutorial`**. Each 46.000 s MP4 has 1,380 H.264 frames at 30 fps, yuv420p, a fast-start header and 48 kHz mono AAC. The 1920×1080 cut is 7,302,567 bytes. The separately composed 1080×1920 cut is 8,001,053 bytes. Both measured −21.6 LUFS and −2.3 dBTP. The score goes from 10 to 14 against 13, following the supplied pairs without rule changes. Kinetic English text and original effects carry the story. No suitable local narrator was available.
+| Files in `apps/web/public/tutorial/` | Duration | Video | Audio | Bytes |
+| --- | ---: | --- | --- | ---: |
+| landscape.mp4 | 46.000 s | 1920×1080 H.264 | AAC | 7,597,384 |
+| portrait.mp4 | 46.000 s | 1080×1920 H.264 | AAC | 8,045,920 |
+| landscape.webm | 46.008 s | 1280×720 VP9 | Opus | 3,617,414 |
+| portrait.webm | 46.008 s | 720×1280 VP9 | Opus | 3,809,385 |
 
-[Render and probe notes](../../tools/tutorial/README.md) cover the fallback codecs, sound dip, black-frame checks and 28 decoded review points per orientation. Both MP4s played through muted and with audio enabled in Chrome. The production player loads one cut on play and keeps it through rotation. The browser tests also cover captions, seeking, replay, fullscreen, failure, focus, stopping playback on close and all paths from the challenge to practice.
+All four files decoded at 30 fps. MP4 uses yuv420p and fast start. Chrome 159 completed 1,380 frames per MP4 both muted and with audio. Review covered 128 decoded frames. The revised rewind keeps the name labels visible. Posters regenerated identically. All eight production tutorial files matched their sources byte for byte.
 
-## Measured performance
+## Local checks
 
-Cold local Vite previews with production bundles, identical empty API overrides, fresh contexts in headless Chromium 140.0.7339.16 on Linux and ANGLE Vulkan SwiftShader. [The measurement script](../../tools/check-match.mjs) uses a controlled Easy bot in the test browser only. It plays the toss, 6, wicket, 4, wicket and the same two-run win. Recording and profiling ran separately.
-
-| Lobby resource timing, both viewports | Before | After |
-| --- | ---: | ---: |
-| Transferred bytes including headers | 575,403 | 448,955 |
-| JS transfer | 417,175 | 387,756 |
-| JS decoded bytes | 1,431,453 | 1,327,929 |
-| Standalone image transfer | 107,060 | 9,326 |
-| Video bytes before play | 0 | 0 |
-| Six RGBA number stamps, base level | 6 MiB | 1.5 MiB |
-
-Stamp cost is calculated from 512² → 256² pixels per digit, excluding mipmaps, driver overhead and other buffers. Shared lettering, geometry and cached materials, an adaptive resolution cap, demand-driven drawing and deferred networking and tutorial code reduce the cost. The low-power path uses matching SVGs.
-
-| Run | First controls | Reveal frame samples | Median | p95 | Long tasks ≥50 ms | Longest |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [390×844 before](before/phone.json) | 208 ms | 188 | 16.7 ms | 50.0 ms | 61 | 186 ms |
-| [390×844 after](after/phone.json) | 132 ms | 273 | 16.7 ms | 16.8 ms | 3 | 102 ms |
-| [1440×900 before](before/desktop.json) | 257 ms | 160 | 16.7 ms | 83.3 ms | 117 | 298 ms |
-| [1440×900 after](after/desktop.json) | 111 ms | 241 | 16.7 ms | 33.3 ms | 4 | 118 ms |
-
-First controls means the first animation frame with the rendered Play a Friend button. Frame intervals cover REVEAL only. Long tasks span navigation through the result. The old desktop run switched to fallback during slow frames. Both new runs stayed in WebGL. Each row is a single controlled run. Timing varies. The longest desktop task took 118 ms. No physical GPU or mobile performance claim follows from software rendering.
-
-## Rematch resources
-
-The [initial three games](initial-rematches.json) showed post-GC heap increases of 0.89 MB on desktop and 0.85 MB on the phone. Three.js attaches renderer listeners to shared materials, textures and geometry. The final owner now disposes of the GPU resources and listeners on exit. The [repeat under load](loaded-rematches.json) also exercised automatic SVG fallback.
-
-[Final measurements](rematches.json) show desktop heap in MB of 8.42 → 8.87 → 8.83 → 9.02 and phone heap of 8.32 → 8.65 → 8.69 → 8.93 at three consecutive results and the lobby. Each guest had one room socket and one scheduled timer at results. Only the lobby canvas remained after leaving, with zero sockets, timers or playing audio sources. At most one WebGL context per page remained reachable at each sample. This is a short test. It measures JS heap and active audio sources. Browser and GPU memory outside that heap remain unmeasured.
-
-## Test results
-
-| Final check | Passed | Failed | Skipped |
+| Run | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: |
-| Vitest including the 100 simulations | 188 | 0 | 0 |
-| Playwright against local dev servers | 30 | 0 | 0 |
-| Fresh friend matches with the optimized client | 3 | 0 | 0 |
-| Optimized tutorial and renderer checks | 6 | 0 | 0 |
-| Two-screen recording with a simultaneous rematch | 1 | 0 | 0 |
-| Standalone browsers without a Worker | 3 | 0 | 0 |
-| Full-length MP4 plays in Chrome | 4 | 0 | 0 |
+| Engine including film fixture | 73 | 0 | 0 |
+| Web logic, bot, layout math and result cues | 18 | 0 | 0 |
+| Worker integration | 30 | 0 | 0 |
+| Worker virtual-clock simulations | 100 | 0 | 0 |
+| Development Chromium suite | 33 | 0 | 0 |
+| Optimized friend and series journeys, three fresh pairs each | 6 | 0 | 0 |
+| Optimized tutorial and offline Play all | 5 | 0 | 0 |
+| Fresh 2–1 series after the Play all sound fix | 3 | 0 | 0 |
+| Added invitation retry check on the optimized preview | 1 | 0 | 0 |
 
-The rows overlap in coverage. The replay runs use fresh sessions. The production build, Worker dry run, strict TypeScript checks, formatting and `git diff --check` passed. All eight tutorial assets matched the public originals byte for byte after the build.
+These runs overlap. In Play all, a player can win the series while losing the last game. The final sound and mascot now use the series winner. The baseline passed 188 checks, lint and build, two full practice games and a two-guest friend game. Final type checks, lint, production build and Worker dry run passed. No deployment or remote test was performed.
 
-The checkout already had React, a shared TypeScript engine, Hono, SQLite Durable Objects and WebSocket multiplayer. The baseline at `d1df624` passed 81 unit and integration tests and 19 browser tests. No baseline assertion failures. The following checks use local data only.
+- **Browser users** · Up to four isolated guests per concurrency test in two rooms. Mouse and emulated touch, including phone to phone. Verified frame privacy and agreement on every reveal, third-seat rejection, duplicate and stale actions, assigned-player loss, explicit queue switch, both guests leaving, grace expiry, lock recovery, frozen tab, simultaneous Next and rematch, 1/2/5 overs, split wins, 2–1, fresh replay and concession. The independent reviewer also played a 2–0 series and replay.
+- **Simulations** · Seeds 1–100 passed with delayed and reordered messages, reconnects, resyncs, retries and deadline races. Failures print the seed and trace. The 720-run, two-innings Worker check drives 239 balls through the virtual clock before a real workerd final delivery after hibernation.
+- **Protocol clients** · Ten simultaneous local rooms, 20 clients, 540 state frames. All 20 sockets closed and all assignments cleared. This measures local correctness only.
+- **Screens** · 320×568, 360×800, 390×844, 430×932, 844×390, 768×1024, 1280×720, 1440×900 and 1920×1080 plus short and resized views. Checked 44 px targets, names, 200% root text, simulated safe insets and keyboard, rotation, touch jitter, repeated input, reduced motion and delayed or absent WebGL. The 70 series captures had no reported sizing or console errors.
+- **Accessibility** · Chrome 159, WebKit 26 and Firefox 141 exercised setup, practice and both film orientations on a standalone static preview without an API. Chrome used Tab and Enter. WebKit and Firefox used programmatic focus and Enter. Checked accessible result names, focus return, status regions, captions and seeking. Cream on field measures 6.69∶1, gold on field 4.77∶1 and large cream digits on red 3.96∶1.
 
-| Layer | Coverage |
-| --- | --- |
-| Game rules and web | 56 engine tests including both scripted innings and all 36 challenge pairs. 15 web tests for motion, bot decisions and practice. |
-| Worker integration | 17 tests in local workerd for guest isolation, room membership, queue handoff, socket replacement, pauses, timeouts, replay, rematch and cleanup. |
-| Deterministic simulation | 100 games using seeds 1–100, separate from browser and socket tests. Delayed and reordered snapshots, retries, refresh, reconnect and deadline races use a virtual clock. No failing seeds. A failure prints its seed and action trace. |
-| Interactive multiplayer | Two distinct guest contexts per match, four simultaneous browser users in two rooms, and a separate full-room attempt by a third guest with two tabs. Desktop-to-phone and phone-to-phone emulation. The tests inspect received frames and compare the public game on each reveal. |
-| Protocol load | 20 local WebSocket clients in ten simultaneous private rooms. 540 state frames, 20 closed sockets, zero remaining active assignments and zero Worker errors in the isolated run. |
-| Browser compatibility | Chrome 159.0.8154.58, WebKit 26.0 and Firefox 141.0 completed keyboard practice, both MP4 orientations, captions and seeks with no backend or API requests. Chrome used Tab navigation and checked outlines. WebKit and Firefox used programmatic focus and Enter. All three checked the focused result heading and live status. Bundled Chromium 140 exercised WebM. |
+## Performance
 
-## Reproducing the checks
+The same real-time 6–4 practice win ran on cold local production builds in Chromium 140.0.7339.16 on Linux with ANGLE Vulkan SwiftShader WebGL. The script samples the first frame containing the visible friend control. The phone uses a 390×844 touch viewport and the desktop uses 1440×900. Recording ran separately. These single-run timings vary with local load.
 
-Run from the repository root after installing the workspace dependencies and local browser runtimes. Keep the dev servers and the optimized preview running as described above. The deterministic practice controls are development-only. Run recordings and measurements separately.
+| View | Controls | Intervals sampled | Median | 95th percentile | Long tasks over the run in ms |
+| --- | ---: | ---: | ---: | ---: | --- |
+| [Baseline phone](after/phone.json) | 132 ms | 273 | 16.7 ms | 16.8 ms | 102, 57, 56 |
+| [Final phone](series/phone.json) | 145 ms | 281 | 16.7 ms | 16.8 ms | 56, 82, 65 |
+| [Baseline desktop](after/desktop.json) | 111 ms | 241 | 16.7 ms | 33.3 ms | 118, 103, 55, 54 |
+| [Final desktop](series/desktop.json) | 98 ms | 241 | 16.7 ms | 33.4 ms | 104, 62, 104, 55, 51, 105, 50, 62 |
+
+Phone controls appeared 13 ms later. Desktop controls appeared 13 ms earlier, but that run recorded eight long tasks compared with four in the baseline. Median reveal time was unchanged.
+
+Lobby transfer fell from 448,955 to 445,990 bytes, including headers. JS went from 387,756 to 381,055 bytes transferred and from 1,327,929 to 1,308,285 decoded. Standalone images stayed at 9,326 bytes. Tutorial video before play stayed at zero. The six 256² RGBA number textures still cost 1.5 MiB at base level, excluding mipmaps and driver overhead. The app now loads the smaller Motion animation feature set and includes all seven SVG ball faces with practice, so an interrupted connection cannot leave blank choices.
+
+The [three-game resource trace](series/rematches.json) covers one room, two mutually agreed rematches and a return home. After collection, desktop heap went from 8.33 to 8.75 MB across results. The touch page went from 8.38 to 9.16 MB. There was one room socket and one timer per result, at most one live WebGL context and no playing source. The lobby had one live renderer per page, no sockets, timers or playing sources. The phone also retained a lost context wrapper. This short sample shows some heap growth and cannot establish long-term stability.
+
+## Reproduce locally
+
+Start `pnpm dev` in one terminal. Use Node 24 and pnpm 10.15.1. Run the first block from the repository root in another terminal. Empty API overrides keep this production build on loopback. The Worker build is a dry run.
 
 ```sh
 pnpm lint
-pnpm exec tsc --noEmit
-VITE_API_URL= VITE_WS_URL= pnpm build
 pnpm test
 pnpm test:e2e
-pnpm --filter @one-wicket/worker exec vitest run test/simulation.test.ts -t 'seed 37$'
-node tools/room-load.mjs
-LOBBY_URL=http://localhost:4173 pnpm exec playwright test tests/multiplayer.spec.ts -g 'friend match' --repeat-each=3
-LOBBY_URL=http://localhost:4173 pnpm exec playwright test tests/tutorial.spec.ts
-RECORD_DUEL=1 LOBBY_URL=http://localhost:4173 pnpm exec playwright test tests/recovery.spec.ts -g 'isolated invite'
-node tools/browser-check.mjs
-node tools/viewports.mjs
-node tools/tutorial/verify.mjs --play
-node tools/check-match.mjs after
-node tools/check-match.mjs after --profile
-node tools/rematches.mjs
+VITE_API_URL= VITE_WS_URL= pnpm build
+DEV_WORKER_URL=http://127.0.0.1:8787 pnpm preview
 ```
 
-The build includes TypeScript checks and a local Wrangler dry run. Lint uses Prettier. The [Worker notes](../multiplayer-architecture.md) explain the 12 s pick timer, automated moves, three missed decisions, 20 s interruption limit and 40 s cumulative budget per player. See also the [wire protocol](../multiplayer-protocol.md) and [recovery tests](../../tests/recovery.spec.ts).
+With the optimized preview running, use another terminal. Run recording and performance checks separately. The render and video checks require FFmpeg and ffprobe. The cross-browser script also needs Google Chrome, Playwright WebKit and Firefox.
 
-## Inspection and limits
+```sh
+export LOBBY_URL=http://localhost:4173
+pnpm exec playwright test tests/multiplayer.spec.ts tests/recovery.spec.ts -g 'custom series|friend match, simultaneous' --repeat-each=3
+pnpm exec playwright test tests/tutorial.spec.ts
+RECORD_DUEL=1 pnpm exec playwright test tests/recovery.spec.ts -g 'isolated invite'
+node tools/room-load.mjs
+node tools/browser-check.mjs
+node tools/series-views.mjs
+node tools/viewports.mjs
+node tools/tutorial/verify.mjs --play
+node tools/rematches.mjs
+node tools/check-match.mjs series
+node tools/check-match.mjs series --profile
+ffmpeg -ss 7.12 -t 8 -i /tmp/wicket/series.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart -an /tmp/series-reveal.mp4
+```
 
-- The responsive pass covered 320×568, 360×800, 390×844, 430×932, 844×390, 768×1024, 1280×720, 1440×900 and 1920×1080. It included a 47 px simulated cutout, reduced height for a keyboard, changing address-bar height, orientation changes, a 200% root font size, 2× page zoom and a delayed 3D chunk. The active game, numeric controls and score remained in bounds. The script checks selected primary targets against 44 CSS px. Phone input tests included a shifted second tap, a lost outgoing move and a different key before acknowledgement.
-- Flat design colors give cream on field 6.69∶1, gold on field 4.77∶1, cream on deep green 13.90∶1 and the large cream digits on cherry red 3.96∶1. These are spot checks of the palette. Focus, accessible names and live regions were inspected programmatically.
-- The fresh reviewer joined with both link and code, played the challenge, refreshed a locked move, rematched twice and returned to a completed match. The review caught wrapping names, shifted markers and a clipped first tie-break. The follow-up covers a maximum-length name, 320×568 and 568×320 scorecards, later rounds with a scroll cue, and a keyboard route back to the first row. Reduced motion now shows the scorecard immediately.
-- During testing, a browser assertion missed a short result phase. The tests now observe it on animation frames. A second issue occurred when an incoming request replaced the second Rematch button before the other browser pressed it. The concurrency test now holds each real outbound request until both buttons have been pressed, then releases them together. A failed movie also used to strand focus on the hidden player. A regression check covers the move to Try the last ball.
-- The local server processes stopped during an early resource check. The check was restarted with a new disposable database. Final logs showed expected 409 responses in rejected room flows, Vite proxy broken pipes during socket interruption, and a local SQLite warning when a scheduled alarm was superseded. There were no Worker errors or HTTP 5xx responses. The failed-media case explicitly blocks the movie request.
-- The external design reference was unavailable during the run. The supplied tabletop brief and the existing lobby guided the artwork. All devices were emulated or desktop browser processes. No physical display, speaker, mobile keyboard, native sharing, assistive technology session, separate LAN device, public network or production infrastructure was tested. Traffic and timing numbers describe this machine only.
+Create `/tmp/wicket` first if needed for the recording. Trim positions depend on the local speed of each run. The browser suite uses a local Worker. The protocol load check starts its own disposable Worker. To run the seeded suite independently, use `pnpm test:worker`. The raw galleries are in `/tmp/series/finalviews` and `/tmp/series/last-sizes` on this machine. Use `REVIEW_DIR` with the corresponding viewport script to choose another location.
+
+## Findings and limits
+
+The earlier local service process stopped mid-run. Five lobby tests got connection refusals and the run was interrupted. The complete 33-test run above used restarted servers. A rebuild also left a tab referencing an obsolete lazy chunk. Reload the lobby after replacing a build. The external reference was unavailable, so the existing illustration system and brief guided the review.
+
+One rematch profiling attempt overlapped other work and failed to reach the guest confirmation screen. The Worker logged an 8.96 s guest request against an 8 s client timeout. The separate resource run passed. An added regression deliberately drops the initial guest request and checks that **Try again** restores the same schedule and code and **Leave** takes no seat. This targeted test passed against the optimized preview. Negative cases include intentional request failures and HTTP 409 responses for unavailable rooms. Local workerd warned about a superseded SQLite alarm. No HTTP 5xx responses appeared in the final Worker log.
+
+Phone sizes and touch were emulated. No physical handset, hardware GPU, physical speaker, screen reader, real mobile network, separate LAN device, Internet guest session or production service was tested. A fresh load still needs the web app files. The practice test switches the browser offline before opening setup and verifies the six images, over history, a full three-match schedule, stats and replay.

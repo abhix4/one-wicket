@@ -1,5 +1,12 @@
+import { wonResult } from './controller'
 import { opponents } from './opponents'
-import type { Game } from '@one-wicket/game-engine'
+import {
+  createSeries,
+  nextMatch,
+  type Series,
+  type Format,
+  type Game,
+} from '@one-wicket/game-engine'
 import { recordMatch } from './stats'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { type Action, type Ball } from '@one-wicket/game-engine'
@@ -39,8 +46,8 @@ export function duration(s: Session, lag: number, reduced: boolean) {
   }
 }
 type State = { session: Session; since: number; lag: number; ready: boolean }
-function start(level: Difficulty): State {
-  return { session: begin(level), since: performance.now(), lag: 0, ready: false }
+function start(level: Difficulty, series: Series): State {
+  return { session: begin(level, series), since: performance.now(), lag: 0, ready: false }
 }
 
 // This is the only clock in the local match. Engine transitions never read a clock.
@@ -49,8 +56,10 @@ export function useMatch(
   reduced: boolean,
   paused: boolean,
   fx: (cue: Cue) => void,
+  format: Format,
+  changeFormat: () => void,
 ) {
-  const [state, render] = useState(() => start(level))
+  const [state, render] = useState(() => start(level, createSeries(format)))
   const ref = useRef(state)
   const rng = useRef(randomSource())
   const set = useCallback((next: State) => {
@@ -76,7 +85,16 @@ export function useMatch(
     [game.turn, send],
   )
   const next = useCallback(() => send({ type: 'advance' }), [send])
-  const reset = useCallback((difficulty: Difficulty) => set(start(difficulty)), [set])
+  const reset = useCallback(
+    (difficulty: Difficulty, chosen?: Format) =>
+      set(start(difficulty, createSeries(chosen ?? ref.current.session.series.format))),
+    [set],
+  )
+  function advanceMatch() {
+    const current = ref.current.session
+    const series = nextMatch(current.series, state.session.series.matchId)
+    if (series !== current.series) set(start(current.level, series))
+  }
   const timer = duration(state.session, state.lag, reduced)
   const [count, countdown] = useState(5)
   const pauseStart = useRef<number | null>(null)
@@ -134,9 +152,12 @@ export function useMatch(
     return () => window.removeEventListener('keydown', key)
   }, [game.phase, paused, pick])
 
-  useCues(game, fx)
+  useCues(game, wonResult(game, state.session.series, 0), fx)
   return {
     mode: 'PRACTICE' as const,
+    series: state.session.series,
+    advanceMatch,
+    changeFormat,
     rival: opponents[state.session.level],
     game,
     lag: state.lag,
@@ -150,7 +171,7 @@ export function useMatch(
     reset,
   }
 }
-export function useCues(game: Game, fx: (cue: Cue) => void) {
+export function useCues(game: Game, won: boolean, fx: (cue: Cue) => void) {
   const sound = useRef(fx)
   sound.current = fx
   useEffect(() => {
@@ -178,9 +199,9 @@ export function useCues(game: Game, fx: (cue: Cue) => void) {
         sound.current('break')
         break
       case 'COMPLETE':
-        sound.current(game.winner === 0 ? 'won' : 'lost')
+        sound.current(won ? 'won' : 'lost')
         break
     }
-  }, [game.phase, game.turn])
+  }, [game.phase, game.turn, won])
   useEffect(() => stopEffects, [])
 }

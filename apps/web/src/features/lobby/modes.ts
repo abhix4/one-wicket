@@ -19,14 +19,6 @@ export const modes = [
   },
 ] as const
 export type Panel =
-  | (typeof modes)[number]['id']
-  | 'ranked'
-  | 'rules'
-  | 'rankings'
-  | 'profile'
-  | 'About'
-  | 'Terms'
-  | 'Privacy'
-  | 'Feedback'
-  | 'menu'
-export type OpenPanel = (panel: Panel) => void
+  'practice' | 'rules' | 'profile' | 'About' | 'Terms' | 'Privacy' | 'Feedback' | 'menu'
+export type Destination = Panel | (typeof modes)[number]['id']
+export type OpenPanel = (panel: Destination) => void

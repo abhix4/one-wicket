@@ -1,7 +1,11 @@
+import { ballIcon } from '../../assets/ballIcon'
+import { quickPlay, type Format } from '@one-wicket/game-engine'
+import { Schedule, Setup } from '../setup/Setup'
+import { isQuick, overLabel, summary } from '../setup/format'
 import { useState, useEffect } from 'react'
 import { useStore } from 'zustand'
 import { ArrowRight, Check, Clock3, Copy, Share2, X, Pencil, Bot, Users } from 'lucide-react'
-import { errors, codeSchema, type Player } from '@one-wicket/shared'
+import { errors, codeSchema, timing, type Player } from '@one-wicket/shared'
 import type { Sound } from '../../lib/sound'
 import { online, startOnline, leaveOnline, retryOnline } from './client'
 import { OnlineGame } from './OnlineGame'
@@ -22,7 +26,7 @@ function Avatar({ player }: { player: Player | null }) {
 function Spinner() {
   return (
     <div className="orb">
-      <img src="/pick-0.svg" alt="" />
+      <img src={ballIcon(0)} alt="" />
     </div>
   )
 }
@@ -130,6 +134,8 @@ function roomCode(value: string) {
 }
 function Friends({ invite, player }: { invite: string; player: Player }) {
   const [code, write] = useState(invite)
+  const { format, inviteId } = useStore(online)
+  const [choice, select] = useState(format)
   const [invalid, mark] = useState(false)
   const [editing, edit] = useState(false)
   return (
@@ -141,46 +147,66 @@ function Friends({ invite, player }: { invite: string; player: Player }) {
         {player.name}
         <Pencil size={15} />
       </button>
-      {!invite && (
+      {invite ? (
         <>
-          <button className="gold-button" onClick={() => void startOnline('create')}>
+          <Schedule format={format} />
+          <label className="invite-label">
+            Room code <input aria-label="Room code" readOnly value={invite} />
+          </label>
+          <button
+            className="gold-button"
+            disabled={!inviteId}
+            onClick={() => void startOnline('room', invite, format, inviteId)}
+          >
+            Accept &amp; play <ArrowRight size={20} />
+          </button>
+          <button className="sub-action" onClick={() => void leaveOnline()}>
+            Leave
+          </button>
+        </>
+      ) : (
+        <>
+          <Setup format={choice} change={select} />
+          <button className="gold-button" onClick={() => void startOnline('create', '', choice)}>
             <Users size={21} />
             Create room
           </button>
           <div className="or">or join a room</div>
         </>
       )}
-      <form
-        className="join-code"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!codeSchema.safeParse(code).success) {
-            mark(true)
-            e.currentTarget.querySelector('input')?.focus()
-            return
-          }
-          void startOnline('room', code)
-        }}
-      >
-        <input
-          aria-label="Room code"
-          autoCapitalize="characters"
-          autoComplete="off"
-          spellCheck={false}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? 'join-error' : undefined}
-          enterKeyHint="go"
-          placeholder="Code or link"
-          value={code}
-          onChange={(e) => {
-            write(roomCode(e.target.value))
-            mark(false)
+      {!invite && (
+        <form
+          className="join-code"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!codeSchema.safeParse(code).success) {
+              mark(true)
+              e.currentTarget.querySelector('input')?.focus()
+              return
+            }
+            void startOnline('invite', code)
           }}
-        />
-        <button aria-label="Join room">
-          Join <ArrowRight size={18} />
-        </button>
-      </form>
+        >
+          <input
+            aria-label="Room code"
+            autoCapitalize="characters"
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? 'join-error' : undefined}
+            enterKeyHint="go"
+            placeholder="Code or link"
+            value={code}
+            onChange={(e) => {
+              write(roomCode(e.target.value))
+              mark(false)
+            }}
+          />
+          <button aria-label="Join room">
+            Join <ArrowRight size={18} />
+          </button>
+        </form>
+      )}
       {invalid && (
         <p className="join-error" id="join-error" role="alert">
           Enter an eight-character room code or paste an invite link.
@@ -195,20 +221,37 @@ function Friends({ invite, player }: { invite: string; player: Player }) {
     </>
   )
 }
-export function Online({ sound, practice }: { sound: Sound; practice: () => void }) {
-  const { status, room: r, player, error, code, since, offset } = useStore(online)
+export function Online({
+  sound,
+  practice,
+  setCasual,
+}: {
+  setCasual: (f: Format) => void
+  sound: Sound
+  practice: () => void
+}) {
+  const { status, room: r, player, error, code, since, offset, format, lostAt } = useStore(online)
   const [time, tick] = useState(Date.now)
   const now = Math.max(time, Date.now()) + offset
   const elapsed = Math.max(0, Math.floor((now - since) / 1000))
   const game = !error && r && (r.status === 'PLAYING' || r.status === 'COMPLETE')
-  const home = () => void leaveOnline()
+  const [confirm, setConfirm] = useState(false)
+  const starting = !!r && r.status === 'STARTING' && r.series.format.matches > 1 && !error
+  const grace =
+    r && lostAt
+      ? Math.max(
+          0,
+          Math.ceil((lostAt + offset + Math.min(timing.grace, r.pauseLeft[r.seat]) - now) / 1000),
+        )
+      : 0
+  const home = () => (starting ? setConfirm(true) : void leaveOnline())
   function switchToPractice() {
     home()
     practice()
   }
   const invalidRoom = error === 'MISSING' || error === 'EXPIRED' || error === 'FULL'
   const cadence =
-    status === 'IN_GAME'
+    status === 'IN_GAME' || r?.remaining != null
       ? 160
       : status === 'RECONNECTING' ||
           status === 'SEARCHING' ||
@@ -228,11 +271,12 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [game])
-  if (game)
+  }, [game, starting])
+  if (game && !confirm)
     return (
       <OnlineGame
         key={r.matchId}
+        setCasual={setCasual}
         room={r}
         sound={sound}
         now={now}
@@ -248,6 +292,18 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
         if ((e.target as Element).closest('button')) sound.tap()
       }}
     >
+      {confirm && (
+        <Popover title="Leave this series?" close={() => setConfirm(false)}>
+          <h2>Leave this series?</h2>
+          <p>Leaving now concedes the series. Completed scores will be kept.</p>
+          <button className="action" onClick={() => setConfirm(false)}>
+            Keep playing
+          </button>
+          <button className="leave" onClick={() => void leaveOnline()}>
+            Concede series
+          </button>
+        </Popover>
+      )}
       <header className="topbar">
         <div className="top-inner match-bar">
           <div className="brand inline-flex items-center">
@@ -263,7 +319,7 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
         <section className="center-scene pairing" key={status}>
           {error ? (
             <>
-              <img className="friend-art" src="/pick-0.svg" alt="" />
+              <img className="friend-art" src={ballIcon(0)} alt="" />
               <h1>{errors[error]}</h1>
               {invalidRoom ? (
                 <button className="gold-button" onClick={() => void startOnline('friend')}>
@@ -289,6 +345,13 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
             <>
               <Spinner />
               <h1>Connection lost. Trying to reconnect…</h1>
+              {r?.status === 'STARTING' && (
+                <p role="status">
+                  {grace
+                    ? 'Reconnect within ' + grace + 's to keep your seat.'
+                    : 'Checking the match result…'}
+                </p>
+              )}
               <button className="sub-action" onClick={home}>
                 Return to lobby
               </button>
@@ -298,11 +361,28 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
               <p className="kicker">{r.mode === 'CASUAL' ? 'Casual match' : 'Friend match'}</p>
               <h1>
                 {found
-                  ? 'Match found!'
+                  ? r.series.index > 0
+                    ? 'Next match!'
+                    : 'Match found!'
                   : r.players[1]
                     ? 'Getting ready…'
                     : 'Waiting for your friend…'}
               </h1>
+              {found ? (
+                <span className="format-note">
+                  {r.series.format.matches > 1
+                    ? 'Match ' +
+                      (r.series.index + 1) +
+                      ' of ' +
+                      r.series.format.matches +
+                      ' · ' +
+                      overLabel(r.series.format.overs[r.series.index]) +
+                      ' each'
+                    : summary(format)}
+                </span>
+              ) : (
+                <Schedule format={format} />
+              )}
               <div className="versus-row">
                 <Avatar player={r.players[0]} />
                 <div>{r.players[1] ? <i>VS</i> : <Spinner />}</div>
@@ -340,6 +420,7 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
               <p className="kicker">Casual match</p>
               <Spinner />
               <h1>Finding your opponent…</h1>
+              <span className="format-note">{summary(format)}</span>
               <p className="waiting-time" role="timer">
                 <Clock3 size={21} /> {duration(elapsed)}
               </p>
@@ -347,6 +428,18 @@ export function Online({ sound, practice }: { sound: Sound; practice: () => void
                 <Mascot character={player.avatar} />
                 {player.name}
               </div>
+              {!isQuick(format) && elapsed >= 8 && (
+                <button
+                  className="switch-quick"
+                  onClick={() => {
+                    const quick = quickPlay()
+                    setCasual(quick)
+                    void leaveOnline('queue', quick)
+                  }}
+                >
+                  Switch to Quick play
+                </button>
+              )}
               <button className="cancel-search" onClick={home}>
                 <X size={18} /> Cancel
               </button>

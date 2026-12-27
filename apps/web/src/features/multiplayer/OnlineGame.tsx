@@ -1,11 +1,13 @@
+import { ballIcon } from '../../assets/ballIcon'
 import { useEffect, useMemo, useState, useRef } from 'react'
-import { other, type Game, type Ball } from '@one-wicket/game-engine'
+import { SetupDialog } from '../setup/Setup'
+import { other, type Format, type Game, type Ball } from '@one-wicket/game-engine'
 import { timing, type Snapshot } from '@one-wicket/shared'
 import { useStore } from 'zustand'
 import { stopEffects, type Sound } from '../../lib/sound'
 import { MatchSurface } from '../practice/Practice'
 import { useCues } from '../practice/useMatch'
-import type { Match } from '../practice/controller'
+import { wonResult, type Match } from '../practice/controller'
 import { send, leaveOnline, online } from './client'
 
 // The pitch always places the local player on the left. Only swap the view.
@@ -33,16 +35,19 @@ function perspective(r: Snapshot): Game {
   return game
 }
 export function OnlineGame({
+  setCasual,
   room: r,
   sound,
   now,
   lost,
 }: {
+  setCasual: (f: Format) => void
   room: Snapshot
   sound: Sound
   now: number
   lost: boolean
 }) {
+  const [setting, setup] = useState(false)
   const [dialog, show] = useState<'exit' | 'change' | null>(null)
   const selection = useStore(online, (state) => state.selection)
   const disconnected = useStore(online, (state) => state.lostAt)
@@ -103,7 +108,7 @@ export function OnlineGame({
       lastCue.current = cueId
     }
   }, [cueId, canAct, frozen, sound, seconds])
-  useCues(game, (cue) => {
+  useCues(game, wonResult(game, r.series, s), (cue) => {
     // A resumed snapshot may already be well past the impact.
     if (
       !document.hidden &&
@@ -122,6 +127,13 @@ export function OnlineGame({
           : ''
   const match: Match = {
     mode: r.mode,
+    series: r.series,
+    advanceMatch() {
+      if (!frozen && !r.ready[s]) send({ type: 'NEXT_MATCH', matchId: r.matchId })
+    },
+    changeFormat() {
+      setup(true)
+    },
     state: r,
     game,
     seconds,
@@ -146,6 +158,17 @@ export function OnlineGame({
   }
   return (
     <>
+      {setting && (
+        <SetupDialog
+          format={r.series.format}
+          casual={r.mode === 'CASUAL'}
+          close={() => setup(false)}
+          change={(f) => {
+            if (r.mode === 'CASUAL') setCasual(f)
+            void leaveOnline(r.mode === 'CASUAL' ? 'queue' : 'create', f)
+          }}
+        />
+      )}
       <MatchSurface
         match={match}
         sound={sound}
@@ -157,7 +180,7 @@ export function OnlineGame({
       {frozen && (
         <div className="reconnect" role="status">
           <div>
-            <img src="/pick-0.svg" alt="" />
+            <img src={ballIcon(0)} alt="" />
             <strong>
               {lost ? 'Connection lost. Trying to reconnect…' : 'Your opponent has disconnected.'}
             </strong>

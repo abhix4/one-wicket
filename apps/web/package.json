@@ -12,7 +12,6 @@
     "@one-wicket/game-engine": "workspace:*",
     "@fontsource-variable/outfit": "^5.2.6",
     "@react-three/fiber": "^9.3.0",
-    "flag-icons": "^7.10.0",
     "lucide-react": "^0.536.0",
     "motion": "^12.23.12",
     "react": "^19.1.1",

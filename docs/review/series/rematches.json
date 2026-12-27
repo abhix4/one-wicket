@@ -1,0 +1,86 @@
+[
+  {
+    "stage": "game 1",
+    "desktop": {
+      "heap": 8326620,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 0,
+      "retainedContexts": 1,
+      "webgl": 0,
+      "playing": 0
+    },
+    "phone": {
+      "heap": 8384196,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 1,
+      "retainedContexts": 1,
+      "webgl": 1,
+      "playing": 0
+    }
+  },
+  {
+    "stage": "game 2",
+    "desktop": {
+      "heap": 8604788,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 0,
+      "retainedContexts": 1,
+      "webgl": 0,
+      "playing": 0
+    },
+    "phone": {
+      "heap": 8832092,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 1,
+      "retainedContexts": 1,
+      "webgl": 1,
+      "playing": 0
+    }
+  },
+  {
+    "stage": "game 3",
+    "desktop": {
+      "heap": 8752740,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 0,
+      "retainedContexts": 1,
+      "webgl": 0,
+      "playing": 0
+    },
+    "phone": {
+      "heap": 9163812,
+      "timers": 1,
+      "sockets": 1,
+      "canvas": 1,
+      "retainedContexts": 1,
+      "webgl": 1,
+      "playing": 0
+    }
+  },
+  {
+    "stage": "lobby",
+    "desktop": {
+      "heap": 9028260,
+      "timers": 0,
+      "sockets": 0,
+      "canvas": 1,
+      "retainedContexts": 1,
+      "webgl": 1,
+      "playing": 0
+    },
+    "phone": {
+      "heap": 9315504,
+      "timers": 0,
+      "sockets": 0,
+      "canvas": 1,
+      "retainedContexts": 2,
+      "webgl": 1,
+      "playing": 0
+    }
+  }
+]

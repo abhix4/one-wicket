@@ -1,8 +1,6 @@
 import { ArrowRight, Check, Copy, X } from 'lucide-react'
-import { motion } from 'motion/react'
+import { m as motion } from 'motion/react'
 import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react'
-import { RankItems } from '../features/lobby/Rankings'
-import trophy from '../assets/trophy.svg'
 import type { Sound } from '../lib/sound'
 import { type OpenPanel, type Panel as PanelId } from '../features/lobby/modes'
 
@@ -12,11 +10,10 @@ const Editor = lazy(async () => ({
 const Rules = lazy(() => import('./Rules'))
 const information = {
   About:
-    'One Wicket is a new take on hand cricket, the schoolyard game of predicting what your friend will pick. Practice against a bot on this device. Play online as a guest or invite a friend. Rankings show sample data.',
+    'One Wicket is a new take on hand cricket, the schoolyard game of predicting what your friend will pick. Practice against a bot on this device. Play online as a guest or invite a friend.',
   Privacy:
     'This browser saves your sound setting. You can also opt in to save practice wins and losses for each difficulty here. Online play uses a temporary guest cookie. Your opponent sees your nickname and avatar. Feedback stays on your device.',
-  Terms:
-    'Guest matches are unranked. The sample rankings are fictional. There are no prizes or purchases.',
+  Terms: 'There are no prizes or purchases.',
 }
 function Feedback() {
   const [draft, write] = useState('')
@@ -66,7 +63,7 @@ function Details({
   open,
   close,
 }: {
-  panel: Exclude<PanelId, 'practice'>
+  panel: Exclude<PanelId, 'practice' | 'rules'>
   open: OpenPanel
   close: () => void
 }) {
@@ -78,24 +75,10 @@ function Details({
           Play
           <ArrowRight />
         </button>
-        <button className="menu-link" onClick={() => open('rankings')}>
-          Rankings
-          <ArrowRight />
-        </button>
         <button className="menu-link" onClick={() => open('rules')}>
           How to play
           <ArrowRight />
         </button>
-      </>
-    )
-  if (panel === 'rankings')
-    return (
-      <>
-        <h2 id="panel-title">World Rankings</h2>
-        <p>Lobby preview · Sample players and ratings</p>
-        <ol className="all-ranks">
-          <RankItems />
-        </ol>
       </>
     )
   if (panel === 'profile')
@@ -111,22 +94,10 @@ function Details({
       </>
     )
   if (panel === 'Feedback') return <Feedback />
-  if (panel === 'About' || panel === 'Terms' || panel === 'Privacy')
-    return (
-      <>
-        <h2 id="panel-title">{panel}</h2>
-        <p>{information[panel]}</p>
-      </>
-    )
   return (
     <>
-      <img className="dialog-art" src={trophy} alt="" />
-      <h2 id="panel-title">Ranked Match</h2>
-      <p>Compete worldwide and climb the rankings.</p>
-      <p className="notice">Matches aren’t available yet. Play a casual match online as a guest.</p>
-      <button className="action" onClick={() => open('casual')}>
-        Play Casual Match <ArrowRight size={18} />
-      </button>
+      <h2 id="panel-title">{panel}</h2>
+      <p>{information[panel]}</p>
     </>
   )
 }

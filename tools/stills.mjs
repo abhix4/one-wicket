@@ -53,6 +53,12 @@ function draw({ value, seamAngle, tilt, offset }, back) {
 `
 }
 const save = (name, svg) =>
-  writeFileSync(new URL('../apps/web/public/' + name + '.svg', import.meta.url), svg)
+  writeFileSync(
+    new URL(
+      '../apps/web/' + (name.startsWith('pick-') ? 'src/assets/' : 'public/') + name + '.svg',
+      import.meta.url,
+    ),
+    svg,
+  )
 for (const design of designs) save('ball-' + design.value, draw(design, false))
 for (let n = 0; n <= 6; ++n) save('pick-' + n, draw(playingDesign(n || 6), !n))

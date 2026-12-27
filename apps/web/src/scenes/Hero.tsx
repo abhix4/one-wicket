@@ -24,7 +24,8 @@ export class SceneBoundary extends Component<
 }
 
 export function supported() {
-  if (!window.WebGL2RenderingContext || navigator.hardwareConcurrency < 3) return false
+  if (!navigator.onLine || !window.WebGL2RenderingContext || navigator.hardwareConcurrency < 3)
+    return false
   if ('deviceMemory' in navigator && Number(navigator.deviceMemory) <= 2) return false
   if ('connection' in navigator && (navigator.connection as { saveData?: boolean }).saveData)
     return false
